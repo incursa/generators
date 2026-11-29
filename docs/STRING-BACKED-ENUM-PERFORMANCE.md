@@ -1,5 +1,7 @@
 # String-Backed Enum Generator Performance Improvements
 
+> The legacy performance architecture described below remains supported. Definitions that opt into `propertyStorage: "catalog"` use the same single-`int` instance representation while placing metadata in static arrays. Definitions that opt into `defaultBehavior: "invalid"` reserve index zero and assign nonzero member identities. Generated parser code is BCL-only. See [`string-backed-enum-catalogs.md`](string-backed-enum-catalogs.md) for the active contract.
+
 ## Overview
 
 The string-backed enum generator has been completely refactored to dramatically improve **compile-time performance** for large enums (5,000+ values). Previously, generating an enum with thousands of values could take over a minute to compile. The new implementation reduces compile time by 90%+ through several architectural changes.
@@ -227,8 +229,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using CommunityToolkit.Diagnostics;
-
 [JsonConverter(typeof(StatusJsonConverter))]
 [TypeConverter(typeof(StatusTypeConverter))]
 [System.CodeDom.Compiler.GeneratedCode("StringBackedEnumGenerator","1.0.0")]

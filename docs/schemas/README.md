@@ -6,7 +6,7 @@ This folder contains JSON Schema files for definition files consumed by generato
 
 | Schema file | Input suffixes | Notes |
 | --- | --- | --- |
-| `string-backed-enum.schema.json` | `*.enum.json`, `*.string_enum.json` | `properties` is an object map keyed by property name |
+| `string-backed-enum.schema.json` | `*.enum.json`, `*.string_enum.json` | Object-map `values`; optional invalid default, catalog metadata, ordinal comparer, and trim settings |
 | `number-backed-enum.schema.json` | `*.number_enum.json` | Numeric enum values |
 | `string-backed-type.schema.json` | `*.string.json` | Uses `regex` and `regexConst` |
 | `fastid-backed-type.schema.json` | `*.fastid.json` | Minimal contract: `name`, `namespace` |
@@ -66,4 +66,6 @@ Add schema mappings in `settings.json`:
 
 - Prefer schema validation before build.
 - Keep property names exact and case-sensitive.
+- Treat a member's canonical string as its persistence identity; definition order and generated indexes are implementation details.
+- Use `propertyStorage: "catalog"` before placing a `properties` object on individual members.
 - Use `docs/README.md` and `docs/LLM_Natural_Natural_Writing_Guide.md` for behavior details and examples.

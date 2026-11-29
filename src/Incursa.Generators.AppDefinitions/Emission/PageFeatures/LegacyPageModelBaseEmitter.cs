@@ -31,7 +31,6 @@ public sealed class LegacyPageModelBaseEmitter : IGenerationTargetEmitter
             builder.AppendLine("using System;");
             builder.AppendLine("using System.Threading.Tasks;");
             builder.AppendLine("using System.Threading;");
-            builder.AppendLine("using CommunityToolkit.Diagnostics;");
             builder.AppendLine("using Microsoft.AspNetCore.Mvc;");
             builder.AppendLine("using Microsoft.AspNetCore.Mvc.RazorPages;");
             builder.AppendLine("using Sentry;");
@@ -86,9 +85,9 @@ public sealed class LegacyPageModelBaseEmitter : IGenerationTargetEmitter
                 builder.AppendLine("{");
                 using (builder.Indent())
                 {
-                    builder.AppendLine("Guard.IsNotNull(uiEngine);");
-                    builder.AppendLine("Guard.IsNotNull(sentryHub);");
-                    builder.AppendLine("Guard.IsNotNull(pwRequestInfo);");
+                    builder.AppendLine("if (uiEngine is null) throw new ArgumentNullException(nameof(uiEngine));");
+                    builder.AppendLine("if (sentryHub is null) throw new ArgumentNullException(nameof(sentryHub));");
+                    builder.AppendLine("if (pwRequestInfo is null) throw new ArgumentNullException(nameof(pwRequestInfo));");
                     builder.AppendLine("this.Engine = uiEngine;");
                     builder.AppendLine("this.Hub = sentryHub;");
                     builder.AppendLine("this.PwRequestInfo = pwRequestInfo;");

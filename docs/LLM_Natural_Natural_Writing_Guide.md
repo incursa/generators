@@ -24,7 +24,7 @@ Choose the output file suffix and object shape together:
 
 | Goal | Suffix | Root shape |
 | --- | --- | --- |
-| String enum | `*.enum.json` or `*.string_enum.json` | `name`, `namespace`, `values`, optional `properties` object |
+| String enum | `*.enum.json` or `*.string_enum.json` | `name`, `namespace`, object-map `values`; optional catalog settings and `properties` object |
 | Number enum | `*.number_enum.json` | `name`, `namespace`, `values`, optional `type` |
 | String-backed value object | `*.string.json` | `name`, `namespace`, optional `regex`/`regexConst` |
 | FastId-backed identifier | `*.fastid.json` | `name`, `namespace` |
@@ -190,6 +190,20 @@ Invalid string-backed enum (`properties` wrong shape):
   ]
 }
 ```
+
+Invalid string-backed enum (`values` array shape):
+
+```json
+{
+  "name": "BadEnum",
+  "namespace": "MyApp.Enums",
+  "values": [
+    { "name": "One", "value": "one" }
+  ]
+}
+```
+
+For catalog metadata, set `propertyStorage` to `catalog`, declare bounded property types at the root, and put validated literal values under each member's `properties` object. Use `defaultBehavior: "invalid"` when `default(T)` must not alias the first member. Canonical strings, not definition order or generated indexes, are persistence identities.
 
 ## Pre-Return Checklist
 

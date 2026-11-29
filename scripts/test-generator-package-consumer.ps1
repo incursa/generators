@@ -1,0 +1,90 @@
+<#
+.SYNOPSIS
+    Builds and runs the BCL-only string-backed enum consumer against a packed generator.
+#>
+
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)]
+    [string]$PackageDirectory,
+
+    [Parameter(Mandatory)]
+    [string]$PackageVersion
+)
+
+$ErrorActionPreference = 'Stop'
+$repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$resolvedPackageDirectory = [System.IO.Path]::GetFullPath($PackageDirectory)
+$packagePath = Join-Path $resolvedPackageDirectory "Incursa.Generators.$PackageVersion.nupkg"
+if (-not (Test-Path -LiteralPath $packagePath)) {
+    throw "Generator package not found: $packagePath"
+}
+
+$packageArchive = [System.IO.Compression.ZipFile]::OpenRead($packagePath)
+try {
+    $nuspecEntries = @($packageArchive.Entries | Where-Object { $_.FullName.EndsWith('.nuspec', [System.StringComparison]::OrdinalIgnoreCase) })
+    if ($nuspecEntries.Count -ne 1) {
+        throw "Expected exactly one nuspec in the generator package; found $($nuspecEntries.Count)."
+    }
+
+    $nuspecEntry = $nuspecEntries[0]
+    $nuspecReader = [System.IO.StreamReader]::new($nuspecEntry.Open())
+    try {
+        $nuspec = $nuspecReader.ReadToEnd()
+    }
+    finally {
+        $nuspecReader.Dispose()
+    }
+
+    if ($nuspec.Contains('CommunityToolkit.Diagnostics', [System.StringComparison]::OrdinalIgnoreCase) -or
+        $nuspec.Contains('FluentValidation', [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'The generator package still declares CommunityToolkit.Diagnostics or FluentValidation.'
+    }
+}
+finally {
+    $packageArchive.Dispose()
+}
+
+$sourceProjectDirectory = Join-Path $repoRoot 'tests/Incursa.Generators.PackageOnlyConsumer'
+$artifactRoot = [System.IO.Path]::GetFullPath((Join-Path ([System.IO.Path]::GetTempPath()) 'incursa-generators-package-consumer'))
+$workingDirectory = [System.IO.Path]::GetFullPath((Join-Path $artifactRoot $PackageVersion))
+if (-not $workingDirectory.StartsWith($artifactRoot + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "Consumer working directory escaped the artifact root: $workingDirectory"
+}
+
+if (Test-Path -LiteralPath $workingDirectory) {
+    Remove-Item -LiteralPath $workingDirectory -Recurse -Force
+}
+
+New-Item -ItemType Directory -Path $workingDirectory | Out-Null
+Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'Incursa.Generators.PackageOnlyConsumer.csproj') -Destination $workingDirectory
+Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'PackageCurrency.enum.json') -Destination $workingDirectory
+Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'Program.cs') -Destination $workingDirectory
+$projectPath = Join-Path $workingDirectory 'Incursa.Generators.PackageOnlyConsumer.csproj'
+
+dotnet restore $projectPath "-p:RestoreAdditionalProjectSources=$resolvedPackageDirectory" -p:GeneratorPackageVersion=$PackageVersion
+if ($LASTEXITCODE -ne 0) {
+    throw "Package-only consumer restore failed with exit code $LASTEXITCODE."
+}
+
+dotnet run --project $projectPath --configuration Release --no-restore -p:GeneratorPackageVersion=$PackageVersion
+if ($LASTEXITCODE -ne 0) {
+    throw "Package-only consumer execution failed with exit code $LASTEXITCODE."
+}
+
+$generatedRoot = Join-Path $workingDirectory 'obj'
+$toolkitReferences = Get-ChildItem -Path $generatedRoot -Recurse -Filter '*.g.cs' |
+    Select-String -SimpleMatch 'CommunityToolkit.Diagnostics'
+if ($toolkitReferences) {
+    throw 'Generated package-consumer source referenced CommunityToolkit.Diagnostics.'
+}
+
+$consumerOutputDirectory = Join-Path $workingDirectory 'bin/Release/net10.0'
+$unexpectedRuntimeAssemblies = Get-ChildItem -LiteralPath $consumerOutputDirectory -Filter '*.dll' |
+    Where-Object { -not [string]::Equals($_.Name, 'Incursa.Generators.PackageOnlyConsumer.dll', [System.StringComparison]::OrdinalIgnoreCase) }
+if ($unexpectedRuntimeAssemblies) {
+    $unexpectedNames = ($unexpectedRuntimeAssemblies.Name | Sort-Object) -join ', '
+    throw "Package-only consumer copied non-BCL runtime assemblies: $unexpectedNames"
+}
+
+Write-Host 'Package-only generator consumer validation passed.' -ForegroundColor Green

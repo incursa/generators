@@ -2,59 +2,120 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://incursa.com/schemas/string-backed-enum.schema.json",
   "title": "String Backed Enum",
-  "description": "Schema for Incursa string-backed enum types (.enum.json, .string_enum.json)",
+  "description": "Schema for Incursa string-backed enum types (.enum.json and .string_enum.json). New default, parsing, and catalog behavior is opt-in.",
   "type": "object",
-  "required": ["name", "namespace", "values"],
+  "required": [
+    "name",
+    "namespace",
+    "values"
+  ],
   "properties": {
+    "$schema": {
+      "type": "string"
+    },
     "name": {
       "type": "string",
-      "description": "The name of the enum type.",
+      "description": "The generated C# type name.",
       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
     },
     "namespace": {
       "type": "string",
-      "description": "The .NET namespace for the generated enum.",
-      "pattern": "^[A-Za-z_][A-Za-z0-9_.]*$"
+      "description": "The generated .NET namespace.",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
     },
-    "values": {
+    "defaultBehavior": {
+      "type": "string",
+      "enum": [
+        "legacy",
+        "invalid"
+      ],
+      "default": "legacy",
+      "description": "legacy preserves the historical zero/default alias. invalid reserves default(T) as undefined and assigns nonzero identities to declared members."
+    },
+    "propertyStorage": {
+      "type": "string",
+      "enum": [
+        "legacy",
+        "catalog"
+      ],
+      "default": "legacy",
+      "description": "legacy keeps handwritten ProcessValue and per-instance properties. catalog stores member metadata in static generated tables."
+    },
+    "stringComparison": {
+      "type": "string",
+      "enum": [
+        "ordinalIgnoreCase",
+        "ordinal"
+      ],
+      "default": "ordinalIgnoreCase",
+      "description": "Controls identity parsing. Culture-sensitive comparison is not supported."
+    },
+    "trimInput": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, Parse and TryParse trim surrounding whitespace before lookup. Canonical output remains the declared value."
+    },
+    "properties": {
       "type": "object",
-      "description": "Enum members keyed by member name.",
+      "description": "Additional property definitions keyed by generated property name.",
       "patternProperties": {
         "^[A-Za-z_][A-Za-z0-9_]*$": {
           "type": "object",
-          "required": ["value"],
+          "required": [
+            "type"
+          ],
           "properties": {
-            "value": {
+            "type": {
               "type": "string",
-              "description": "String value for the enum member."
+              "description": "In catalog mode: string, bool, sbyte, byte, short, ushort, int, uint, long, ulong, decimal, or a nullable variant.",
+              "pattern": "^(string|bool|sbyte|byte|short|ushort|int|uint|long|ulong|decimal)\\??$"
             },
-            "display": {
-              "type": "string",
-              "description": "Display name; defaults to member name when omitted."
-            },
-            "documentation": {
-              "type": "string",
-              "description": "XML documentation text for this enum member."
+            "required": {
+              "type": "boolean",
+              "default": false,
+              "description": "Requires every member to provide this property value. Valid only in catalog mode."
             }
           },
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1
+      "additionalProperties": false
     },
-    "properties": {
+    "values": {
       "type": "object",
-      "description": "Additional property definitions keyed by property name.",
+      "description": "Declared members keyed by generated C# member name. Definition order is not a persistence contract; value is the persistent identity.",
+      "minProperties": 1,
       "patternProperties": {
         "^[A-Za-z_][A-Za-z0-9_]*$": {
           "type": "object",
-          "required": ["type"],
+          "required": [
+            "value"
+          ],
           "properties": {
-            "type": {
+            "value": {
               "type": "string",
-              "description": "C# type for this additional property.",
-              "examples": ["string", "int", "bool", "DateTime", "decimal"]
+              "minLength": 1,
+              "description": "Canonical serialized identity, including checked-in custom values such as incursa:CREDITS."
+            },
+            "display": {
+              "type": "string",
+              "description": "Display name; defaults to the member name."
+            },
+            "documentation": {
+              "type": "string",
+              "description": "XML documentation text for this member."
+            },
+            "properties": {
+              "type": "object",
+              "description": "Catalog metadata values keyed by a property declared at the definition root.",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "boolean",
+                  "number",
+                  "null"
+                ]
+              }
             }
           },
           "additionalProperties": false
@@ -66,24 +127,44 @@
   "additionalProperties": false,
   "examples": [
     {
-      "name": "AccountingSystemEnum",
-      "namespace": "Incursa.Enums",
+      "name": "CurrencyCode",
+      "namespace": "Incursa",
+      "defaultBehavior": "invalid",
+      "propertyStorage": "catalog",
+      "stringComparison": "ordinalIgnoreCase",
+      "trimInput": true,
       "properties": {
-        "SystemId": {
-          "type": "int"
+        "NumericCode": {
+          "type": "int",
+          "required": true
         },
-        "ApiEndpoint": {
-          "type": "string"
+        "MinorUnit": {
+          "type": "int",
+          "required": true
+        },
+        "IsStandard": {
+          "type": "bool",
+          "required": true
         }
       },
       "values": {
-        "None": {
-          "value": "none",
-          "documentation": "No accounting system selected."
+        "USD": {
+          "value": "USD",
+          "display": "US Dollar",
+          "properties": {
+            "NumericCode": 840,
+            "MinorUnit": 2,
+            "IsStandard": true
+          }
         },
-        "ViewpointVista": {
-          "value": "viewpoint_vista",
-          "display": "Viewpoint Vista"
+        "IncursaCredits": {
+          "value": "incursa:CREDITS",
+          "display": "Incursa Credits",
+          "properties": {
+            "NumericCode": 0,
+            "MinorUnit": 2,
+            "IsStandard": false
+          }
         }
       }
     }

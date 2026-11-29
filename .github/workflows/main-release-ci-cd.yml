@@ -165,6 +165,14 @@ jobs:
       - name: Validate all package artifacts
         shell: pwsh
         run: ./eng/Test-PackageArtifacts.ps1 -PackagePath ./nupkgs -ReleaseGroup all
+
+      - name: Test BCL-only generator package consumer
+        shell: pwsh
+        run: |
+          $manifest = Get-Content ./eng/package-versions.json -Raw | ConvertFrom-Json
+          $version = [string]($manifest.packages | Where-Object packageId -EQ 'Incursa.Generators').version
+          ./scripts/test-generator-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion $version
+
       - name: Upload package artifacts
         uses: actions/upload-artifact@v4
         with:
