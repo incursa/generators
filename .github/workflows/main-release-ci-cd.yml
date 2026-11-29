@@ -251,6 +251,43 @@ jobs:
           github-token: ${{ github.token }}
           incursa-api-key: ${{ secrets.NUGET_INCURSA_PUBLIC_PUBLISH_TOKEN }}
           nuget-api-key: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+      - name: Unlist superseded generator versions
+        if: ${{ github.ref == 'refs/tags/generator-v3.0.0' }}
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          versions=(
+            2026.2.19.38
+            2026.3.8.24
+            2026.3.8.141
+            2026.3.8.304
+            2026.3.8.337
+            2026.3.8.1330
+            2026.3.9.47
+            2026.9.10.210
+          )
+          for version in "${versions[@]}"; do
+            dotnet nuget delete Incursa.Generators "$version" \
+              --source https://api.nuget.org/v3/index.json \
+              --api-key "$NUGET_API_KEY" \
+              --non-interactive
+          done
+
+          for version in "${versions[@]}"; do
+            leaf="https://api.nuget.org/v3/registration5-semver1/incursa.generators/$version.json"
+            for attempt in {1..12}; do
+              if [ "$(curl --fail --silent --show-error "$leaf" | jq -r '.listed')" = false ]; then
+                break
+              fi
+              if [ "$attempt" = 12 ]; then
+                echo "Incursa.Generators $version remained listed after unlisting." >&2
+                exit 1
+              fi
+              sleep 5
+            done
+          done
       - name: Upload publication manifest
         uses: actions/upload-artifact@v4
         with:
@@ -287,6 +324,41 @@ jobs:
           github-token: ${{ github.token }}
           incursa-api-key: ${{ secrets.NUGET_INCURSA_PUBLIC_PUBLISH_TOKEN }}
           nuget-api-key: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+      - name: Unlist superseded tool versions
+        if: ${{ github.ref == 'refs/tags/tool-v3.0.0' }}
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          versions=(
+            2026.3.8.141
+            2026.3.8.304
+            2026.3.8.337
+            2026.3.8.1330
+            2026.3.9.47
+            2026.9.10.210
+          )
+          for version in "${versions[@]}"; do
+            dotnet nuget delete Incursa.Generators.Tool "$version" \
+              --source https://api.nuget.org/v3/index.json \
+              --api-key "$NUGET_API_KEY" \
+              --non-interactive
+          done
+
+          for version in "${versions[@]}"; do
+            leaf="https://api.nuget.org/v3/registration5-semver1/incursa.generators.tool/$version.json"
+            for attempt in {1..12}; do
+              if [ "$(curl --fail --silent --show-error "$leaf" | jq -r '.listed')" = false ]; then
+                break
+              fi
+              if [ "$attempt" = 12 ]; then
+                echo "Incursa.Generators.Tool $version remained listed after unlisting." >&2
+                exit 1
+              fi
+              sleep 5
+            done
+          done
       - name: Upload publication manifest
         uses: actions/upload-artifact@v4
         with:
