@@ -142,6 +142,9 @@ jobs:
     needs: blocking
     if: needs.blocking.result == 'success'
     runs-on: ubuntu-latest
+    outputs:
+      release_group: ${{ steps.release.outputs.group }}
+      release_version: ${{ steps.release.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -195,48 +198,58 @@ jobs:
 
           if ('${{ github.ref }}'.StartsWith('refs/tags/')) {
             $tagVersion = '${{ github.ref_name }}' -replace '^(generator|tool)-v', ''
-            $manifest = Get-Content ./eng/package-versions.json -Raw | ConvertFrom-Json
-            $expectedVersion = [string]($manifest.packages | Where-Object { $_.releaseGroup -eq $group }).version
+          }
+
+          $manifest = Get-Content ./eng/package-versions.json -Raw | ConvertFrom-Json
+          $expectedVersion = [string]($manifest.packages | Where-Object { $_.releaseGroup -eq $group }).version
+          if ('${{ github.ref }}'.StartsWith('refs/tags/')) {
             if ($tagVersion -ne $expectedVersion) {
               throw "Tag version '$tagVersion' does not match the '$group' manifest version '$expectedVersion'."
             }
           }
 
           "group=$group" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "version=$expectedVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
       - name: Prepare selected release group
         if: steps.release.outputs.group != ''
         shell: pwsh
         run: |
           ./eng/Pack-Packages.ps1 -ReleaseGroup ${{ steps.release.outputs.group }} -Configuration ${{ env.CONFIGURATION }} -OutputPath ./release-nupkgs -NoBuild -NoRestore
           ./eng/Test-PackageArtifacts.ps1 -PackagePath ./release-nupkgs -ReleaseGroup ${{ steps.release.outputs.group }}
+          ./eng/New-NuGetReleaseManifest.ps1 `
+            -PackageDirectory ./release-nupkgs `
+            -Version '${{ steps.release.outputs.version }}' `
+            -SourceRepository '${{ github.repository }}' `
+            -SourceCommitSha '${{ github.sha }}' `
+            -ReleaseGroup '${{ steps.release.outputs.group }}'
       - name: Upload selected release group
         if: steps.release.outputs.group != ''
         uses: actions/upload-artifact@v4
         with:
           name: release-nupkgs
-          path: ./release-nupkgs/*.nupkg
+          path: |
+            ./release-nupkgs/*.nupkg
+            ./release-nupkgs/release-manifest.json
+          if-no-files-found: error
 
-  publish-nuget-org:
-    name: Publish NuGet.org
+  promote-generator-nuget-org:
+    name: Promote generator to NuGet.org
     needs: package
-    if: ${{ needs.package.result == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.publish_packages) || startsWith(github.ref, 'refs/tags/generator-v') || startsWith(github.ref, 'refs/tags/tool-v')) }}
-    runs-on: ubuntu-latest
-    env:
-      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-nupkgs
-          path: out
-      - name: Require NuGet API key
-        if: ${{ env.NUGET_API_KEY == '' }}
-        run: |
-          echo "NUGET_API_KEY is required for an explicit publish request."
-          exit 1
-      - name: Push to NuGet.org
-        if: ${{ env.NUGET_API_KEY != '' }}
-        run: dotnet nuget push "out/*.nupkg" --api-key "${{ env.NUGET_API_KEY }}" --source "https://api.nuget.org/v3/index.json" --skip-duplicate
+    if: ${{ needs.package.result == 'success' && needs.package.outputs.release_group == 'generator' }}
+    uses: incursa/.github/.github/workflows/public-nuget-promote.yml@7a58e0e2b1f959a00b026c64cfd3870198c0e462
+    with:
+      artifact_name: release-nupkgs
+      expected_package_ids_json: '["Incursa.Generators"]'
+    secrets:
+      NUGET_ORG_API_KEY: ${{ secrets.NUGET_API_KEY }}
+
+  promote-tool-nuget-org:
+    name: Promote tool to NuGet.org
+    needs: package
+    if: ${{ needs.package.result == 'success' && needs.package.outputs.release_group == 'tool' }}
+    uses: incursa/.github/.github/workflows/public-nuget-promote.yml@7a58e0e2b1f959a00b026c64cfd3870198c0e462
+    with:
+      artifact_name: release-nupkgs
+      expected_package_ids_json: '["Incursa.Generators.Tool"]'
+    secrets:
+      NUGET_ORG_API_KEY: ${{ secrets.NUGET_API_KEY }}

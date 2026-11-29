@@ -16,7 +16,9 @@ A normal push builds, packs, and validates both packages, but does not publish e
 1. Run the `Main/Release CI/CD` workflow manually, select a release group, and enable `publish_packages`.
 2. Push a release-group tag named `generator-v<version>` or `tool-v<version>`.
 
-Before requesting a release, update the selected package's project version and its matching entry in `eng/package-versions.json`. The workflow publishes only the selected release group and uses `--skip-duplicate` as a final safety measure.
+Before requesting a release, update the selected package's project version and its matching entry in `eng/package-versions.json`. The workflow publishes only the selected release group. It creates a source-bound manifest containing the exact package identity and SHA-256, then calls the organization-owned `public-nuget-promote.yml` workflow pinned to a reviewed commit.
+
+Public promotion uses the protected `public-nuget-publish` environment and the organization-managed NuGet credential. The shared workflow revalidates the immutable artifact before and after approval, requires the explicit package-ID allowlist, rejects an existing public version, publishes without `--skip-duplicate`, and verifies the version through NuGet's flat-container API. Repository workflows must not publish directly with a repository-level API key.
 
 Local validation:
 
