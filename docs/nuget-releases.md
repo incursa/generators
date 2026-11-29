@@ -4,6 +4,8 @@ The two packages in this repository use ordinary semantic versions. Calendar- or
 
 Package versions are declared in both the project file and `eng/package-versions.json`. The validation script requires them to match and rejects a major version in the range 2000 through 2099.
 
+The one-time migration baseline is `3000.0.0`. NuGet already contains date-based releases through `2026.9.10.210`, so the first semantic version must sort above those immutable versions for normal upgrade discovery. `3000` is a migration epoch, not a year; later releases increment major, minor, or patch according to compatibility rather than the calendar. Existing date-based releases should be deprecated after the replacement package is verified on NuGet.org.
+
 The packages release independently:
 
 - `generator`: `Incursa.Generators`
