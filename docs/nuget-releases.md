@@ -16,9 +16,9 @@ A normal push builds, packs, and validates both packages, but does not publish e
 1. Run the `Main/Release CI/CD` workflow manually, select a release group, and enable `publish_packages`.
 2. Push a release-group tag named `generator-v<version>` or `tool-v<version>`.
 
-Before requesting a release, update the selected package's project version and its matching entry in `eng/package-versions.json`. The workflow publishes only the selected release group. It calls the organization-owned `publish-nuget-dual` action from the public `incursa/public-workflows` repository, pinned to a reviewed commit.
+Before requesting a release, update the selected package's project version and its matching entry in `eng/package-versions.json`. The workflow publishes only the selected release group. It calls the organization-owned `publish-nuget-trusted` action from the public `incursa/public-workflows` repository, pinned to a reviewed commit.
 
-Public promotion uses the protected `public-nuget-publish` environment, a short-lived NuGet.org API key issued through GitHub OIDC, and the organization-managed Incursa public-feed credential. The shared action requires an explicit package-ID allowlist, records package identities and SHA-256 values, publishes first to the Incursa public feed and then to NuGet.org, and verifies byte-equivalent content from both feeds. A partial retry resumes only when existing public content matches. Repository workflows must not publish directly with a long-lived repository-level NuGet key.
+Public promotion uses the protected `public-nuget-publish` environment and a short-lived NuGet.org API key issued through GitHub OIDC. The shared action requires an explicit package-ID allowlist, records package identities and SHA-256 values, publishes to NuGet.org, and verifies package content after NuGet.org applies its repository signature. A partial retry resumes only when existing public content matches. The release does not read the Incursa-feed publishing token or any stored NuGet.org API key.
 
 The `generator-v3.0.0` and `tool-v3.0.0` release jobs perform a one-time, explicit unlisting of their recorded date-based NuGet.org versions only after the matching `3.0.0` package has been published and verified. Unlisting is intentionally scoped to those two tags and does not run for later releases.
 

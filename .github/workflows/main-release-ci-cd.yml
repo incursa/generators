@@ -223,7 +223,7 @@ jobs:
           if-no-files-found: error
 
   promote-generator-nuget-org:
-    name: Publish generator to public feeds
+    name: Publish generator to NuGet.org
     needs: package
     if: ${{ needs.package.result == 'success' && needs.package.outputs.release_group == 'generator' }}
     runs-on: ubuntu-latest
@@ -238,24 +238,24 @@ jobs:
         with:
           name: release-nupkgs
           path: out
-      - name: Request short-lived NuGet.org API key
-        id: nuget_login
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
-        with:
-          user: McAravey
       - name: Publish and verify generator package
-        uses: incursa/public-workflows/.github/actions/publish-nuget-dual@fd9048230a5a6ea3c1d6b94bae4c48599aca0c56
+        uses: incursa/public-workflows/.github/actions/publish-nuget-trusted@91bf7b8c3f114b0232c74b5be893a11305681b95
         with:
           packages-directory: out
           expected-package-ids: Incursa.Generators
           github-token: ${{ github.token }}
-          incursa-api-key: ${{ secrets.NUGET_INCURSA_PUBLIC_PUBLISH_TOKEN }}
-          nuget-api-key: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+          nuget-user: McAravey
+      - name: Request short-lived NuGet.org API key for unlisting
+        if: ${{ github.ref == 'refs/tags/generator-v3.0.0' }}
+        id: nuget_unlist_login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
+        with:
+          user: McAravey
       - name: Unlist superseded generator versions
         if: ${{ github.ref == 'refs/tags/generator-v3.0.0' }}
         shell: bash
         env:
-          NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget_unlist_login.outputs.NUGET_API_KEY }}
         run: |
           set -euo pipefail
           versions=(
@@ -296,7 +296,7 @@ jobs:
           if-no-files-found: error
 
   promote-tool-nuget-org:
-    name: Publish tool to public feeds
+    name: Publish tool to NuGet.org
     needs: package
     if: ${{ needs.package.result == 'success' && needs.package.outputs.release_group == 'tool' }}
     runs-on: ubuntu-latest
@@ -311,24 +311,24 @@ jobs:
         with:
           name: release-nupkgs
           path: out
-      - name: Request short-lived NuGet.org API key
-        id: nuget_login
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
-        with:
-          user: McAravey
       - name: Publish and verify tool package
-        uses: incursa/public-workflows/.github/actions/publish-nuget-dual@fd9048230a5a6ea3c1d6b94bae4c48599aca0c56
+        uses: incursa/public-workflows/.github/actions/publish-nuget-trusted@91bf7b8c3f114b0232c74b5be893a11305681b95
         with:
           packages-directory: out
           expected-package-ids: Incursa.Generators.Tool
           github-token: ${{ github.token }}
-          incursa-api-key: ${{ secrets.NUGET_INCURSA_PUBLIC_PUBLISH_TOKEN }}
-          nuget-api-key: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+          nuget-user: McAravey
+      - name: Request short-lived NuGet.org API key for unlisting
+        if: ${{ github.ref == 'refs/tags/tool-v3.0.0' }}
+        id: nuget_unlist_login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
+        with:
+          user: McAravey
       - name: Unlist superseded tool versions
         if: ${{ github.ref == 'refs/tags/tool-v3.0.0' }}
         shell: bash
         env:
-          NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget_unlist_login.outputs.NUGET_API_KEY }}
         run: |
           set -euo pipefail
           versions=(
