@@ -6,7 +6,7 @@
 - Base: `origin/main` at `8c4a544ac4e989f2b006c4baf6d128d61cf32a62`
 - Branch: `users/samuelmcaravey/generator-catalog-enum-metadata`
 - SDK: repository-pinned .NET SDK `10.0.103`
-- Package version in the project remains `1.0.0`; no package was published.
+- The catalog proof used the local `1.0.0-catalog.4` candidate. The coordinated release migration subsequently assigned the repository package version `3000.0.0`; no package was published during this qualification.
 - The isolated worktree was created directly from the observed `origin/main`. The stale primary checkout was not modified.
 
 ## Local verification
