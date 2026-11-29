@@ -277,11 +277,11 @@ jobs:
 
           for version in "${versions[@]}"; do
             leaf="https://api.nuget.org/v3/registration5-semver1/incursa.generators/$version.json"
-            for attempt in {1..12}; do
+            for attempt in {1..120}; do
               if [ "$(curl --fail --silent --show-error "$leaf" | jq -r '.listed')" = false ]; then
                 break
               fi
-              if [ "$attempt" = 12 ]; then
+              if [ "$attempt" = 120 ]; then
                 echo "Incursa.Generators $version remained listed after unlisting." >&2
                 exit 1
               fi
@@ -348,11 +348,11 @@ jobs:
 
           for version in "${versions[@]}"; do
             leaf="https://api.nuget.org/v3/registration5-semver1/incursa.generators.tool/$version.json"
-            for attempt in {1..12}; do
+            for attempt in {1..120}; do
               if [ "$(curl --fail --silent --show-error "$leaf" | jq -r '.listed')" = false ]; then
                 break
               fi
-              if [ "$attempt" = 12 ]; then
+              if [ "$attempt" = 120 ]; then
                 echo "Incursa.Generators.Tool $version remained listed after unlisting." >&2
                 exit 1
               fi
