@@ -219,6 +219,10 @@ jobs:
           dotnet pack src/Incursa.Generators/Incursa.Generators.csproj --configuration ${{ env.CONFIGURATION }} --no-build --no-restore --output ./nupkgs -p:PackageVersion=${{ steps.git_version.outputs.semVer }}
           dotnet pack src/Incursa.Generators.Tool/Incursa.Generators.Tool.csproj --configuration ${{ env.CONFIGURATION }} --no-build --no-restore --output ./nupkgs -p:PackageVersion=${{ steps.git_version.outputs.semVer }}
 
+      - name: Test BCL-only generator package consumer
+        shell: pwsh
+        run: ./scripts/test-generator-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion ${{ steps.git_version.outputs.semVer }}
+
       - name: Upload package artifact
         uses: actions/upload-artifact@v4
         with:

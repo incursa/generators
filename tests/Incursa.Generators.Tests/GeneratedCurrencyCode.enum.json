@@ -1,0 +1,88 @@
+{
+  "$schema": "../../docs/schemas/string-backed-enum.schema.json",
+  "name": "GeneratedCurrencyCode",
+  "namespace": "Incursa.Generators.Tests.Fixtures",
+  "defaultBehavior": "invalid",
+  "propertyStorage": "catalog",
+  "stringComparison": "ordinalIgnoreCase",
+  "trimInput": true,
+  "properties": {
+    "NumericCode": {
+      "type": "int",
+      "required": true
+    },
+    "MinorUnit": {
+      "type": "int",
+      "required": true
+    },
+    "IsStandard": {
+      "type": "bool",
+      "required": true
+    }
+  },
+  "values": {
+    "None": {
+      "value": "NONE",
+      "display": "No Currency",
+      "properties": {
+        "NumericCode": 0,
+        "MinorUnit": 0,
+        "IsStandard": false
+      }
+    },
+    "USD": {
+      "value": "USD",
+      "display": "US Dollar",
+      "properties": {
+        "NumericCode": 840,
+        "MinorUnit": 2,
+        "IsStandard": true
+      }
+    },
+    "JPY": {
+      "value": "JPY",
+      "display": "Japanese Yen",
+      "properties": {
+        "NumericCode": 392,
+        "MinorUnit": 0,
+        "IsStandard": true
+      }
+    },
+    "KWD": {
+      "value": "KWD",
+      "display": "Kuwaiti Dinar",
+      "properties": {
+        "NumericCode": 414,
+        "MinorUnit": 3,
+        "IsStandard": true
+      }
+    },
+    "CLF": {
+      "value": "CLF",
+      "display": "Unidad de Fomento",
+      "properties": {
+        "NumericCode": 990,
+        "MinorUnit": 4,
+        "IsStandard": true
+      }
+    },
+    "BRL": {
+      "value": "BRL",
+      "display": "Brazilian Real",
+      "properties": {
+        "NumericCode": 986,
+        "MinorUnit": 2,
+        "IsStandard": true
+      }
+    },
+    "IncursaCredits": {
+      "value": "incursa:CREDITS",
+      "display": "Incursa Credits",
+      "properties": {
+        "NumericCode": 0,
+        "MinorUnit": 2,
+        "IsStandard": false
+      }
+    }
+  }
+}

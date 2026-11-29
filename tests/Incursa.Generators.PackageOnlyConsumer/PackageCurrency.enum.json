@@ -1,0 +1,23 @@
+{
+  "name": "PackageCurrency",
+  "namespace": "Incursa.Generators.PackageOnlyConsumer",
+  "defaultBehavior": "invalid",
+  "propertyStorage": "catalog",
+  "stringComparison": "ordinalIgnoreCase",
+  "trimInput": true,
+  "properties": {
+    "NumericCode": { "type": "int", "required": true },
+    "MinorUnit": { "type": "int", "required": true },
+    "IsStandard": { "type": "bool", "required": true }
+  },
+  "values": {
+    "USD": {
+      "value": "USD",
+      "properties": { "NumericCode": 840, "MinorUnit": 2, "IsStandard": true }
+    },
+    "Custom": {
+      "value": "incursa:CREDITS",
+      "properties": { "NumericCode": 0, "MinorUnit": 2, "IsStandard": false }
+    }
+  }
+}

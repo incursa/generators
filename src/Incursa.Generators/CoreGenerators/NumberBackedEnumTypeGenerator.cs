@@ -114,7 +114,6 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Numerics;
-using CommunityToolkit.Diagnostics;
 
 [JsonConverter(typeof({{relatedClass.Name}}JsonConverter))]
 [TypeConverter(typeof({{relatedClass.Name}}TypeConverter))]
@@ -272,7 +271,10 @@ public readonly partial record struct {{relatedClass.Name}}
 
     public static {{relatedClass.Name}} Parse(string s, IFormatProvider? provider)
     {
-        Guard.IsNotNull(s);
+        if (s is null)
+        {
+            throw new ArgumentNullException(nameof(s));
+        }
 
         if (TryParse(s, provider, out {{relatedClass.Name}} parsed))
         {

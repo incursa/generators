@@ -16,7 +16,10 @@ It is designed for teams that want consistency, type safety, and low-boilerplate
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Incursa.Generators" Version="x.x.x" PrivateAssets="all" />
+  <PackageReference Include="Incursa.Generators"
+                    Version="x.x.x"
+                    IncludeAssets="analyzers;build;buildTransitive;contentFiles"
+                    PrivateAssets="all" />
 </ItemGroup>
 ```
 
@@ -61,10 +64,12 @@ The package emits diagnostics (`BG00x`) for malformed definitions, duplicate out
 
 - Generator package target: `netstandard2.0`
 - Consumer projects: modern SDK-style C# projects (including .NET 8+ and .NET 10)
+- The generator package has no `CommunityToolkit.Diagnostics` or `FluentValidation` package dependency. DTO/entity definitions expose FluentValidation APIs and therefore require the consuming DTO project to reference `FluentValidation` directly.
 
 ## Documentation and Samples
 
 - Repository docs and schema references: <https://github.com/incursa/generators/tree/main/docs>
+- Catalog-backed string enums: <https://github.com/incursa/generators/blob/main/docs/string-backed-enum-catalogs.md>
 - Sample inputs: <https://github.com/incursa/generators/tree/main/examples>
 
 ## Support

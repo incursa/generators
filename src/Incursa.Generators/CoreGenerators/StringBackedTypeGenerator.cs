@@ -84,7 +84,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using CommunityToolkit.Diagnostics;
 
 [JsonConverter(typeof({{relatedClass.Name}}JsonConverter))]
 [TypeConverter(typeof({{relatedClass.Name}}TypeConverter))]
@@ -96,7 +95,15 @@ public readonly partial record struct {{relatedClass.Name}}
 {
     private {{relatedClass.Name}}(string value)
     {
-        Guard.IsNotNullOrWhiteSpace(value);
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ArgumentException("Value cannot be empty or whitespace.", nameof(value));
+        }
         this.Value = value;
 {{constructorInit}}
     }
@@ -194,14 +201,30 @@ public readonly partial record struct {{relatedClass.Name}}
 
     public static {{relatedClass.Name}} Parse(string value)
     {
-        Guard.IsNotNullOrWhiteSpace(value);
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ArgumentException("Value cannot be empty or whitespace.", nameof(value));
+        }
 
         return new {{relatedClass.Name}}(value);
     }
 
     public static {{relatedClass.Name}} Parse(string value, IFormatProvider? provider)
     {
-        Guard.IsNotNullOrWhiteSpace(value);
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ArgumentException("Value cannot be empty or whitespace.", nameof(value));
+        }
 
         return new {{relatedClass.Name}}(value);
     }
@@ -304,7 +327,6 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using CommunityToolkit.Diagnostics;
 
 [JsonConverter(typeof({{relatedClass.Name}}JsonConverter))]
 [TypeConverter(typeof({{relatedClass.Name}}TypeConverter))]
@@ -334,7 +356,15 @@ public readonly partial record struct {{relatedClass.Name}}
 
     private static void ValidateValueOrThrow(string value)
     {
-        Guard.IsNotNullOrWhiteSpace(value);
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ArgumentException("Value cannot be empty or whitespace.", nameof(value));
+        }
 
         if (!ValidationRegex.IsMatch(value))
         {
@@ -413,7 +443,15 @@ public readonly partial record struct {{relatedClass.Name}}
 
     public static {{relatedClass.Name}} Parse(string value)
     {
-        Guard.IsNotNullOrWhiteSpace(value);
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ArgumentException("Value cannot be empty or whitespace.", nameof(value));
+        }
 
         if (ValidationRegex.IsMatch(value))
         {
@@ -516,7 +554,6 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using CommunityToolkit.Diagnostics;
 
 [JsonConverter(typeof({{relatedClass.Name}}JsonConverter))]
 [TypeConverter(typeof({{relatedClass.Name}}TypeConverter))]
@@ -545,7 +582,15 @@ public readonly partial record struct {{relatedClass.Name}}
 
     private static void ValidateValueOrThrow(string value)
     {
-        Guard.IsNotNullOrWhiteSpace(value);
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ArgumentException("Value cannot be empty or whitespace.", nameof(value));
+        }
 
         if (!ValidationRegex.IsMatch(value))
         {
@@ -624,7 +669,15 @@ public readonly partial record struct {{relatedClass.Name}}
 
     public static {{relatedClass.Name}} Parse(string value)
     {
-        Guard.IsNotNullOrWhiteSpace(value);
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ArgumentException("Value cannot be empty or whitespace.", nameof(value));
+        }
 
         if (ValidationRegex.IsMatch(value))
         {

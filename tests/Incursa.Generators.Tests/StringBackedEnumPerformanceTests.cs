@@ -298,8 +298,7 @@ public class StringBackedEnumPerformanceTests(ITestOutputHelper output)
             MetadataReference.CreateFromFile(typeof(Console).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(System.Diagnostics.Debug).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(System.ComponentModel.TypeConverterAttribute).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(System.Text.Json.JsonSerializer).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(CommunityToolkit.Diagnostics.Guard).Assembly.Location)
+            MetadataReference.CreateFromFile(typeof(System.Text.Json.JsonSerializer).Assembly.Location)
         };
 
         // Add a best-effort set of commonly needed runtime assemblies

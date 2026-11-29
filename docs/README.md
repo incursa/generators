@@ -16,7 +16,7 @@ Implemented JSON generators in this repository:
 
 | Generator | File suffix | Required JSON keys |
 | --- | --- | --- |
-| String-backed enum | `*.enum.json`, `*.string_enum.json` | `name`, `namespace`, `values` |
+| String-backed enum | `*.enum.json`, `*.string_enum.json` | `name`, `namespace`, object-map `values`; optional invalid-default and catalog metadata profile |
 | Number-backed enum | `*.number_enum.json` | `name`, `namespace`, `values` |
 | String-backed type | `*.string.json` | `name`, `namespace` |
 | FastId-backed type | `*.fastid.json` | `name`, `namespace` |
@@ -50,7 +50,10 @@ It also includes `**\*.fast.json`, but there is no matching JSON source generato
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Incursa.Generators" Version="x.x.x" PrivateAssets="all" />
+  <PackageReference Include="Incursa.Generators"
+                    Version="x.x.x"
+                    IncludeAssets="analyzers;build;buildTransitive;contentFiles"
+                    PrivateAssets="all" />
 </ItemGroup>
 ```
 
@@ -69,6 +72,8 @@ It also includes `**\*.fast.json`, but there is no matching JSON source generato
 ## DTO/Entity JSON (Detailed)
 
 Source of truth: `src/Incursa.Generators/DtoEntitySourceGenerator.cs` and `src/Incursa.Generators/CoreGenerators/DtoEntityGenerator.cs`.
+
+The generator package does not carry FluentValidation as a transitive dependency. Projects that compile generated DTO/entity validators must reference the compatible `FluentValidation` package directly. Projects that use only the other generators do not inherit that runtime dependency.
 
 ### Top-Level Fields
 
@@ -276,17 +281,30 @@ Incomplete additional property (fails parsing):
 
 ```json
 {
-  "name": "Color",
-  "namespace": "MyApp.Domain.Enums",
-  "values": {
-    "Red": { "value": "red", "display": "Red" },
-    "Blue": { "value": "blue" }
-  },
+  "name": "AssetCode",
+  "namespace": "MyApp.Domain.Catalogs",
+  "defaultBehavior": "invalid",
+  "propertyStorage": "catalog",
+  "stringComparison": "ordinalIgnoreCase",
+  "trimInput": true,
   "properties": {
-    "Hex": { "type": "string" }
+    "NumericCode": { "type": "int", "required": true },
+    "IsStandard": { "type": "bool", "required": true }
+  },
+  "values": {
+    "USD": {
+      "value": "USD",
+      "properties": { "NumericCode": 840, "IsStandard": true }
+    },
+    "CustomCredits": {
+      "value": "example:CREDITS",
+      "properties": { "NumericCode": 0, "IsStandard": false }
+    }
   }
 }
 ```
+
+The legacy profile remains the default. Catalog mode keeps metadata in static tables, and invalid-default mode reserves `default(T)` as undefined. See [Catalog-backed string enums](string-backed-enum-catalogs.md) for the compatibility contract, supported literal types, XML shape, persistence rules, and diagnostics.
 
 ### Number-Backed Enum (`*.number_enum.json`)
 

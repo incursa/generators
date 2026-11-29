@@ -8,7 +8,8 @@
         <LangVersion>latest</LangVersion>
         <Nullable>enable</Nullable>
         <WarningsAsErrors>$(WarningsAsErrors);NU1605</WarningsAsErrors>
-        <NoWarn>$(NoWarn);CS8632</NoWarn>
+        <!-- NU5128 is not applicable to this analyzer-only package: it intentionally has no lib/ref assets. -->
+        <NoWarn>$(NoWarn);CS8632;NU5128</NoWarn>
 
         <!-- This ensures the generator dll is included as an analyzer -->
         <IncludeBuildOutput>false</IncludeBuildOutput>
@@ -38,8 +39,6 @@
 
     <ItemGroup>
         <!-- The Roslyn APIs for creating generators -->
-        <PackageReference Include="CommunityToolkit.Diagnostics" Version="8.4.0" />
-        <PackageReference Include="FluentValidation" Version="11.12.0" />
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" Version="5.0.0" />
         <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" Version="3.11.0" />
         <PackageReference Include="System.Text.Json" PrivateAssets="all" GeneratePathProperty="true" Version="10.0.0" />
