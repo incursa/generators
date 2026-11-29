@@ -4,13 +4,13 @@ This generator change enables a future `CurrencyCode` catalog in `incursa/types`
 
 ## Dependency
 
-The catalog feature is assigned to `Incursa.Generators` `3000.0.0`, the one-time migration release above the repository's immutable date-based versions. Types must consume it only after that exact version is verified on NuGet.org; do not point production builds at an unpublished branch artifact.
+The catalog feature is assigned to the explicitly approved breaking `Incursa.Generators` `3.0.0` version-line reset. Types must consume it only after that exact version is verified on NuGet.org; do not point production builds at an unpublished branch artifact.
 
 Reference the generator as analyzer/build content only so its legacy generator dependencies do not enter the Types runtime closure:
 
 ```xml
 <PackageReference Include="Incursa.Generators"
-                  Version="3000.0.0"
+                  Version="3.0.0"
                   IncludeAssets="analyzers;build;buildTransitive;contentFiles"
                   PrivateAssets="all" />
 ```
