@@ -242,7 +242,7 @@ jobs:
         id: nuget_login
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
         with:
-          user: McAravey
+          user: Incursa
       - name: Publish and verify generator package
         uses: incursa/public-workflows/.github/actions/publish-nuget-dual@fd9048230a5a6ea3c1d6b94bae4c48599aca0c56
         with:
@@ -315,7 +315,7 @@ jobs:
         id: nuget_login
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
         with:
-          user: McAravey
+          user: Incursa
       - name: Publish and verify tool package
         uses: incursa/public-workflows/.github/actions/publish-nuget-dual@fd9048230a5a6ea3c1d6b94bae4c48599aca0c56
         with:
