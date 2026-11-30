@@ -11,6 +11,27 @@
     "profileVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
     "target": { "type": "object" },
     "naming": { "type": "object" },
+    "representations": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "integer": { "type": "string", "minLength": 1 },
+        "unsignedInteger": { "type": "string", "minLength": 1 },
+        "exactDecimal": { "type": "string", "minLength": 1 },
+        "bigInteger": { "type": "string", "minLength": 1 },
+        "rational": { "type": "string", "minLength": 1 },
+        "approximate": { "type": "string", "minLength": 1 }
+      }
+    },
+    "numericLimits": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "maximumIntegerBits": { "type": "integer", "minimum": 1 },
+        "maximumDecimalPrecision": { "type": "integer", "minimum": 1 },
+        "maximumDecimalScale": { "type": "integer", "minimum": 0 },
+        "overflow": { "type": "array", "uniqueItems": true, "items": { "enum": ["checked", "saturating", "backendDefault"] } },
+        "rounding": { "type": "array", "uniqueItems": true, "items": { "enum": ["none", "toEven", "awayFromZero", "towardZero", "floor", "ceiling"] } }
+      }
+    },
     "capabilities": { "type": "object", "additionalProperties": { "type": ["boolean", "string", "number", "integer"] } }
   }
 }

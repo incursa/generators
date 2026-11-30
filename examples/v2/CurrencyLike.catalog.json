@@ -3,6 +3,7 @@
   "schemaVersion": "2.0",
   "family": "catalog",
   "id": "example.currency-like",
+  "capabilityProfile": { "name": "catalog.standard", "version": "2.0" },
   "defaultBehavior": "invalid",
   "metadata": { "minorUnit": { "type": "int32", "required": true } },
   "values": {

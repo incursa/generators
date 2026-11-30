@@ -80,7 +80,9 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
 
         FindForbiddenKeys(root, source, string.Empty, diagnostics);
         if (schemaVersion is null || family is null || id is null || diagnostics.Count(static item => item.Severity == GenerationDiagnosticSeverity.Error) != errorCount) return null;
-        return PortableDefinitionDocument.Create(id, family.Value, schemaVersion, Canonicalize(root), frontend, source);
+        var capabilities = CapabilityProfileResolver.Resolve(root, family.Value, source, diagnostics);
+        if (capabilities is null) return null;
+        return PortableDefinitionDocument.Create(id, family.Value, schemaVersion, Canonicalize(root), capabilities, frontend, source);
     }
 
     private static PortableDefinitionDocument? Parse(DefinitionInput input, ICollection<GenerationDiagnostic> diagnostics)
