@@ -230,6 +230,57 @@ public sealed class AtomicValueGenerationTests
         updated.GetDiagnostics(TestContext.Current.CancellationToken).Where(static item => item.Severity == DiagnosticSeverity.Error).ShouldBeEmpty();
     }
 
+    [Fact]
+    public void Modern_formatting_is_opt_in_and_target_aware()
+    {
+        const string definition = """
+            {
+              "schemaVersion":"2.0","family":"atomic","id":"Fixtures.Atomic.ModernCode","storage":"string","defaultBehavior":"invalid",
+              "capabilityProfile":{"name":"atomic.standard","version":"2.0","overrides":{"formatting.span":true}}
+            }
+            """;
+        var target = new CSharpTargetCapabilities(spanFormatting: true, spanParsing: true, utf8Formatting: true, utf8Parsing: true);
+        var engine = new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), new CSharpAtomicValueBackend(target));
+        var result = engine.Generate(new GenerationRequest(new DefinitionBatch([new DefinitionInput("modern.atomic.json", definition)])));
+        result.Diagnostics.ShouldBeEmpty();
+        var generated = result.Artifacts.Single().Content;
+        generated.ShouldContain("global::System.ISpanFormattable");
+        generated.ShouldContain("global::System.ISpanParsable<ModernCode>");
+        generated.ShouldContain("global::System.IUtf8SpanFormattable");
+        generated.ShouldContain("global::System.IUtf8SpanParsable<ModernCode>");
+        const string probe = """
+            namespace Fixtures.Atomic;
+            public static class ModernProbe
+            {
+                public static void Run()
+                {
+                    var value = ModernCode.Parse("ABC");
+                    System.Span<char> chars = stackalloc char[3];
+                    if (!value.TryFormat(chars, out var written, default, null) || written != 3 || !System.MemoryExtensions.SequenceEqual(chars, System.MemoryExtensions.AsSpan("ABC"))) throw new System.Exception("span format failed");
+                    if (ModernCode.Parse(System.MemoryExtensions.AsSpan("ABC"), null) != value) throw new System.Exception("span parse failed");
+                    System.Span<byte> bytes = stackalloc byte[3];
+                    if (!value.TryFormat(bytes, out var byteCount, default, null) || byteCount != 3) throw new System.Exception("utf8 format failed");
+                    if (ModernCode.Parse(bytes, null) != value) throw new System.Exception("utf8 parse failed");
+                }
+            }
+            """;
+        CompileAndInvoke([generated], probe, "Fixtures.Atomic.ModernProbe");
+
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator).Select(static path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create("ModernDriverProbe", references: references, options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            generators: [new AtomicValueSourceGenerator().AsSourceGenerator()],
+            additionalTexts: [new InMemoryAdditionalText("modern.atomic.json", definition)]);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var updated, out var diagnostics, TestContext.Current.CancellationToken);
+        diagnostics.ShouldBeEmpty();
+        driver.GetRunResult().Results.Single().GeneratedSources.Single().SourceText.ToString().ShouldContain("global::System.ISpanFormattable");
+        updated.GetDiagnostics(TestContext.Current.CancellationToken).Where(static item => item.Severity == DiagnosticSeverity.Error).ShouldBeEmpty();
+
+        var portable = Run(("modern.atomic.json", definition));
+        portable.Success.ShouldBeFalse();
+        portable.Diagnostics.ShouldContain(item => item.Id == "GENV2403" && item.Message.Contains("value.formatting.span", StringComparison.Ordinal));
+    }
+
     private static IReadOnlyList<string> Generate(params (string Path, string Content)[] inputs)
     {
         var result = Run(inputs);

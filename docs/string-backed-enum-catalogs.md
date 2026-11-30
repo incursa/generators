@@ -121,4 +121,4 @@ Generation rejects malformed definitions, invalid identifiers, duplicate member 
 
 ## Formatting follow-up
 
-`ISpanFormattable` and allocation-free `TryFormat` are not emitted in this profile. Adding those interfaces without forcing newer runtime contracts on all consumers needs a separately bounded target-framework or feature switch.
+Modern span and UTF-8 APIs are opt-in. Set `capabilityProfile.overrides["formatting.span"]` to `true`; the Roslyn adapter then inspects the consumer compilation and emits only interfaces whose BCL symbols are available: `ISpanFormattable`, `ISpanParsable<T>`, `IUtf8SpanFormattable`, and `IUtf8SpanParsable<T>`. Catalog `TryFormat` copies the canonical identity directly and catalog character-span parsing compares against static identities without allocating. The canonical string remains the persistence identity. Portable materialization profiles that do not declare this target capability reject the opt-in with `GENV2403` instead of emitting uncompilable source.

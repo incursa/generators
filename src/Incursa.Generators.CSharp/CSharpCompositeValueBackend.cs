@@ -13,7 +13,9 @@ using Incursa.Generators.Engine;
 /// <summary>Reference C# lowering for portable Generator v2 composite values.</summary>
 public sealed class CSharpCompositeValueBackend : SemanticIrBackend
 {
-    public CSharpCompositeValueBackend() : base(CreateProfile()) { }
+    private readonly CSharpTargetCapabilities target;
+    public CSharpCompositeValueBackend() : this(default) { }
+    public CSharpCompositeValueBackend(CSharpTargetCapabilities target) : base(CreateProfile(target)) => this.target = target;
 
     protected override IReadOnlyList<GeneratedArtifact> EmitValidated(
         SemanticIrModel model,
@@ -38,7 +40,7 @@ public sealed class CSharpCompositeValueBackend : SemanticIrBackend
             }
 
             names.Add(lowered.FullName, definition);
-            if (CSharpCompositeValueEmitter.TryEmit(model, definition, lowered, diagnostics, out var content))
+            if (CSharpCompositeValueEmitter.TryEmit(model, definition, lowered, target, diagnostics, out var content))
             {
                 artifacts.Add(new GeneratedArtifact(lowered.RelativePath.Replace(".atomic.g.cs", ".composite.g.cs"), content, definitionId: definition.Id));
             }
@@ -52,9 +54,9 @@ public sealed class CSharpCompositeValueBackend : SemanticIrBackend
     internal IReadOnlyList<GeneratedArtifact> EmitFamily(SemanticIrModel model, ICollection<GenerationDiagnostic> diagnostics, CancellationToken cancellationToken) =>
         EmitValidated(model, diagnostics, cancellationToken);
 
-    internal static SemanticBackendProfile CreateProfile()
+    internal static SemanticBackendProfile CreateProfile(CSharpTargetCapabilities target = default)
     {
-        var capabilities = new[]
+        var capabilities = new List<string>
         {
             "value.validation", "value.normalization", "value.factories.create", "value.factories.tryCreate",
             "value.parsing.parse", "value.parsing.tryParse", "value.formatting.canonical",
@@ -63,16 +65,25 @@ public sealed class CSharpCompositeValueBackend : SemanticIrBackend
             "value.operators.equality", "value.operators.ordering", "value.serialization.scalar",
             "value.serialization.propertyNames", "value.integrations.json", "value.numeric.overflow.checked",
         };
+        if (target.SpanFormatting) capabilities.Add("value.formatting.span");
         var mappings = new Dictionary<SemanticPrimitiveKind, string>
         {
-            [SemanticPrimitiveKind.String] = "string", [SemanticPrimitiveKind.Boolean] = "bool",
-            [SemanticPrimitiveKind.Int8] = "sbyte", [SemanticPrimitiveKind.Int16] = "short",
-            [SemanticPrimitiveKind.Int32] = "int", [SemanticPrimitiveKind.Int64] = "long",
-            [SemanticPrimitiveKind.UInt8] = "byte", [SemanticPrimitiveKind.UInt16] = "ushort",
-            [SemanticPrimitiveKind.UInt32] = "uint", [SemanticPrimitiveKind.UInt64] = "ulong",
-            [SemanticPrimitiveKind.Guid] = "global::System.Guid", [SemanticPrimitiveKind.Date] = "global::System.DateOnly",
-            [SemanticPrimitiveKind.Time] = "global::System.TimeOnly", [SemanticPrimitiveKind.DateTime] = "global::System.DateTimeOffset",
-            [SemanticPrimitiveKind.Duration] = "global::System.TimeSpan", [SemanticPrimitiveKind.Decimal] = "decimal",
+            [SemanticPrimitiveKind.String] = "string",
+            [SemanticPrimitiveKind.Boolean] = "bool",
+            [SemanticPrimitiveKind.Int8] = "sbyte",
+            [SemanticPrimitiveKind.Int16] = "short",
+            [SemanticPrimitiveKind.Int32] = "int",
+            [SemanticPrimitiveKind.Int64] = "long",
+            [SemanticPrimitiveKind.UInt8] = "byte",
+            [SemanticPrimitiveKind.UInt16] = "ushort",
+            [SemanticPrimitiveKind.UInt32] = "uint",
+            [SemanticPrimitiveKind.UInt64] = "ulong",
+            [SemanticPrimitiveKind.Guid] = "global::System.Guid",
+            [SemanticPrimitiveKind.Date] = "global::System.DateOnly",
+            [SemanticPrimitiveKind.Time] = "global::System.TimeOnly",
+            [SemanticPrimitiveKind.DateTime] = "global::System.DateTimeOffset",
+            [SemanticPrimitiveKind.Duration] = "global::System.TimeSpan",
+            [SemanticPrimitiveKind.Decimal] = "decimal",
             [SemanticPrimitiveKind.BigInteger] = "global::System.Numerics.BigInteger",
         };
         return new SemanticBackendProfile(
@@ -107,6 +118,7 @@ internal static class CSharpCompositeValueEmitter
         SemanticIrModel model,
         SemanticIrDefinition definition,
         CSharpAtomicValueEmitter.LoweredName name,
+        CSharpTargetCapabilities target,
         ICollection<GenerationDiagnostic> diagnostics,
         out string content)
     {
@@ -125,9 +137,14 @@ internal static class CSharpCompositeValueEmitter
         if (definition.Capabilities.IsEnabled("integrations.json"))
             builder.Append("[global::System.Text.Json.Serialization.JsonConverter(typeof(").Append(name.TypeName).AppendLine("JsonConverter))]");
         builder.AppendLine("[global::System.CodeDom.Compiler.GeneratedCode(\"Incursa.Generators\", \"2.0\")]");
+        var interfaces = new List<string> { $"global::System.IEquatable<{name.TypeName}>", $"global::System.IComparable<{name.TypeName}>", "global::System.IComparable" };
+        var modern = definition.Capabilities.IsEnabled("formatting.span");
+        if (modern && target.SpanFormatting) interfaces.Add("global::System.ISpanFormattable");
+        if (modern && target.SpanParsing) interfaces.Add($"global::System.ISpanParsable<{name.TypeName}>");
+        if (modern && target.Utf8Formatting) interfaces.Add("global::System.IUtf8SpanFormattable");
+        if (modern && target.Utf8Parsing) interfaces.Add($"global::System.IUtf8SpanParsable<{name.TypeName}>");
         builder.Append("public readonly partial struct ").Append(name.TypeName)
-            .Append(" : global::System.IEquatable<").Append(name.TypeName).Append(">, global::System.IComparable<")
-            .Append(name.TypeName).AppendLine(">, global::System.IComparable")
+            .Append(" : ").AppendLine(string.Join(", ", interfaces))
             .AppendLine("{")
             .AppendLine("    private readonly string? canonicalValue;")
             .Append("    public bool IsDefined => canonicalValue is not null;").AppendLine()
@@ -144,10 +161,11 @@ internal static class CSharpCompositeValueEmitter
 
         EmitConstants(builder, encoding);
         EmitFactories(builder, definition, name.TypeName, parts);
-        EmitParsing(builder, definition, name.TypeName, parts);
+        EmitParsing(builder, definition, name.TypeName, parts, target);
         EmitEncodingHelpers(builder, encoding);
         EmitValueHelpers(builder, parts);
         EmitEquality(builder, name.TypeName);
+        EmitModernFormatting(builder, definition, target);
         builder.AppendLine("}");
         if (definition.Capabilities.IsEnabled("integrations.json")) EmitJsonConverter(builder, definition, name.TypeName, parts);
         content = builder.ToString().Replace("\r\n", "\n");
@@ -287,7 +305,7 @@ internal static class CSharpCompositeValueEmitter
         b.AppendLine(");").AppendLine("        return true;").AppendLine("    }").AppendLine();
     }
 
-    private static void EmitParsing(StringBuilder b, SemanticIrDefinition d, string typeName, IReadOnlyList<Part> parts)
+    private static void EmitParsing(StringBuilder b, SemanticIrDefinition d, string typeName, IReadOnlyList<Part> parts, CSharpTargetCapabilities target)
     {
         b.Append("    public static ").Append(typeName).AppendLine(" Parse(string value)")
             .AppendLine("    {")
@@ -323,6 +341,20 @@ internal static class CSharpCompositeValueEmitter
         b.Append("        if (!TryCreate(").Append(Arguments(parts)).AppendLine(", out result)) return false;")
             .AppendLine("        return global::System.String.Equals(result.Value, value, global::System.StringComparison.Ordinal);")
             .AppendLine("    }").AppendLine();
+        if (d.Capabilities.IsEnabled("formatting.span") && target.SpanParsing)
+        {
+            b.Append("    public static ").Append(typeName).AppendLine(" Parse(string value, global::System.IFormatProvider? provider) => Parse(value);")
+                .Append("    public static bool TryParse(string? value, global::System.IFormatProvider? provider, out ").Append(typeName).AppendLine(" result) => TryParse(value, out result);")
+                .Append("    public static ").Append(typeName).AppendLine(" Parse(global::System.ReadOnlySpan<char> value, global::System.IFormatProvider? provider) => Parse(value.ToString());")
+                .Append("    public static bool TryParse(global::System.ReadOnlySpan<char> value, global::System.IFormatProvider? provider, out ").Append(typeName).AppendLine(" result) => TryParse(value.ToString(), out result);")
+                .AppendLine();
+        }
+        if (d.Capabilities.IsEnabled("formatting.span") && target.Utf8Parsing)
+        {
+            b.Append("    public static ").Append(typeName).AppendLine(" Parse(global::System.ReadOnlySpan<byte> value, global::System.IFormatProvider? provider) => Parse(global::System.Text.Encoding.UTF8.GetString(value));")
+                .Append("    public static bool TryParse(global::System.ReadOnlySpan<byte> value, global::System.IFormatProvider? provider, out ").Append(typeName).AppendLine(" result) => TryParse(global::System.Text.Encoding.UTF8.GetString(value), out result);")
+                .AppendLine();
+        }
     }
 
     private static void EmitParsePart(StringBuilder b, Part part, string source, string indent)
@@ -412,6 +444,32 @@ internal static class CSharpCompositeValueEmitter
             .Append("    public static bool operator >=(").Append(typeName).Append(" left, ").Append(typeName).AppendLine(" right) => left.CompareTo(right) >= 0;");
     }
 
+    private static void EmitModernFormatting(StringBuilder b, SemanticIrDefinition d, CSharpTargetCapabilities target)
+    {
+        if (!d.Capabilities.IsEnabled("formatting.span")) return;
+        if (target.SpanFormatting)
+        {
+            b.AppendLine().AppendLine("    public string ToString(string? format, global::System.IFormatProvider? provider) => ToString();")
+                .AppendLine("    public bool TryFormat(global::System.Span<char> destination, out int charsWritten, global::System.ReadOnlySpan<char> format, global::System.IFormatProvider? provider)")
+                .AppendLine("    {")
+                .AppendLine("        var canonical = Value;")
+                .AppendLine("        var source = global::System.MemoryExtensions.AsSpan(canonical);")
+                .AppendLine("        if (!source.TryCopyTo(destination)) { charsWritten = 0; return false; }")
+                .AppendLine("        charsWritten = canonical.Length; return true;")
+                .AppendLine("    }");
+        }
+        if (target.Utf8Formatting)
+        {
+            b.AppendLine("    public bool TryFormat(global::System.Span<byte> destination, out int bytesWritten, global::System.ReadOnlySpan<char> format, global::System.IFormatProvider? provider)")
+                .AppendLine("    {")
+                .AppendLine("        var canonical = Value;")
+                .AppendLine("        var required = global::System.Text.Encoding.UTF8.GetByteCount(canonical);")
+                .AppendLine("        if (required > destination.Length) { bytesWritten = 0; return false; }")
+                .AppendLine("        bytesWritten = global::System.Text.Encoding.UTF8.GetBytes(global::System.MemoryExtensions.AsSpan(canonical), destination); return true;")
+                .AppendLine("    }");
+        }
+    }
+
     private static void EmitJsonConverter(StringBuilder b, SemanticIrDefinition d, string typeName, IReadOnlyList<Part> parts)
     {
         b.AppendLine().Append("public sealed class ").Append(typeName).Append("JsonConverter : global::System.Text.Json.Serialization.JsonConverter<").Append(typeName).AppendLine(">")
@@ -483,12 +541,24 @@ internal static class CSharpCompositeValueEmitter
 
     private static string PrimitiveType(SemanticPrimitiveKind kind) => kind switch
     {
-        SemanticPrimitiveKind.String => "string", SemanticPrimitiveKind.Boolean => "bool",
-        SemanticPrimitiveKind.Int8 => "sbyte", SemanticPrimitiveKind.Int16 => "short", SemanticPrimitiveKind.Int32 => "int", SemanticPrimitiveKind.Int64 => "long",
-        SemanticPrimitiveKind.UInt8 => "byte", SemanticPrimitiveKind.UInt16 => "ushort", SemanticPrimitiveKind.UInt32 => "uint", SemanticPrimitiveKind.UInt64 => "ulong",
-        SemanticPrimitiveKind.Guid => "global::System.Guid", SemanticPrimitiveKind.Date => "global::System.DateOnly", SemanticPrimitiveKind.Time => "global::System.TimeOnly",
-        SemanticPrimitiveKind.DateTime => "global::System.DateTimeOffset", SemanticPrimitiveKind.Duration => "global::System.TimeSpan",
-        SemanticPrimitiveKind.Decimal => "decimal", SemanticPrimitiveKind.BigInteger => "global::System.Numerics.BigInteger", _ => null!,
+        SemanticPrimitiveKind.String => "string",
+        SemanticPrimitiveKind.Boolean => "bool",
+        SemanticPrimitiveKind.Int8 => "sbyte",
+        SemanticPrimitiveKind.Int16 => "short",
+        SemanticPrimitiveKind.Int32 => "int",
+        SemanticPrimitiveKind.Int64 => "long",
+        SemanticPrimitiveKind.UInt8 => "byte",
+        SemanticPrimitiveKind.UInt16 => "ushort",
+        SemanticPrimitiveKind.UInt32 => "uint",
+        SemanticPrimitiveKind.UInt64 => "ulong",
+        SemanticPrimitiveKind.Guid => "global::System.Guid",
+        SemanticPrimitiveKind.Date => "global::System.DateOnly",
+        SemanticPrimitiveKind.Time => "global::System.TimeOnly",
+        SemanticPrimitiveKind.DateTime => "global::System.DateTimeOffset",
+        SemanticPrimitiveKind.Duration => "global::System.TimeSpan",
+        SemanticPrimitiveKind.Decimal => "decimal",
+        SemanticPrimitiveKind.BigInteger => "global::System.Numerics.BigInteger",
+        _ => null!,
     };
 
     private static string PrimitiveFormat(SemanticPrimitiveKind kind, string value) => kind switch
@@ -513,8 +583,14 @@ internal static class CSharpCompositeValueEmitter
         SemanticPrimitiveKind.Duration => "global::System.TimeSpan.TryParseExact(" + source + ", \"c\", global::System.Globalization.CultureInfo.InvariantCulture, out " + target + ")",
         SemanticPrimitiveKind.Decimal => "global::System.Decimal.TryParse(" + source + ", global::System.Globalization.NumberStyles.Number, global::System.Globalization.CultureInfo.InvariantCulture, out " + target + ")",
         SemanticPrimitiveKind.BigInteger => "global::System.Numerics.BigInteger.TryParse(" + source + ", global::System.Globalization.NumberStyles.Integer, global::System.Globalization.CultureInfo.InvariantCulture, out " + target + ")",
-        SemanticPrimitiveKind.Int8 => Integral("SByte", source, target), SemanticPrimitiveKind.Int16 => Integral("Int16", source, target), SemanticPrimitiveKind.Int32 => Integral("Int32", source, target), SemanticPrimitiveKind.Int64 => Integral("Int64", source, target),
-        SemanticPrimitiveKind.UInt8 => Integral("Byte", source, target), SemanticPrimitiveKind.UInt16 => Integral("UInt16", source, target), SemanticPrimitiveKind.UInt32 => Integral("UInt32", source, target), SemanticPrimitiveKind.UInt64 => Integral("UInt64", source, target),
+        SemanticPrimitiveKind.Int8 => Integral("SByte", source, target),
+        SemanticPrimitiveKind.Int16 => Integral("Int16", source, target),
+        SemanticPrimitiveKind.Int32 => Integral("Int32", source, target),
+        SemanticPrimitiveKind.Int64 => Integral("Int64", source, target),
+        SemanticPrimitiveKind.UInt8 => Integral("Byte", source, target),
+        SemanticPrimitiveKind.UInt16 => Integral("UInt16", source, target),
+        SemanticPrimitiveKind.UInt32 => Integral("UInt32", source, target),
+        SemanticPrimitiveKind.UInt64 => Integral("UInt64", source, target),
         _ => "false",
     };
 

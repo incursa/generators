@@ -67,6 +67,12 @@ internal readonly struct CSharpConsumerCapabilities
             supportsNativeUnions && HasType(compilation, "System.Text.Json.JsonSerializer"));
     }
 
+    public CSharpTargetCapabilities ToFormattingCapabilities() => new(
+        SupportsSpanFormatting,
+        SupportsSpanParsing,
+        SupportsUtf8Formatting,
+        SupportsUtf8Parsing);
+
     private static bool HasType(Compilation compilation, string metadataName) =>
         compilation.GetTypeByMetadataName(metadataName) is not null;
 }

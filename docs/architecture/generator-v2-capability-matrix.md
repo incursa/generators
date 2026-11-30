@@ -53,7 +53,8 @@ Generator v2 does not inject framework polyfills into consumer compilations. A c
 | Feature | Classification |
 | --- | --- |
 | Native C# 15 unions and closed hierarchies | Modern-profile language capability; never backported as an Incursa union language or runtime. |
-| `ISpanFormattable` / `ISpanParsable<T>` | Symbol-gated C# backend capability. |
+| `ISpanFormattable` / `ISpanParsable<T>` | Opt-in through `formatting.span`; independently symbol-gated by the consumer compilation. |
+| `IUtf8SpanFormattable` / `IUtf8SpanParsable<T>` | Same opt-in; independently symbol-gated so older targets never receive uncompilable interfaces. |
 | `IUtf8SpanFormattable` / `IUtf8SpanParsable<T>` | Symbol-gated C# backend capability; optional unless a profile requires it. |
 | Generic math | Symbol-gated and semantic-profile-gated; no blanket operator emission. |
 | `System.Text.Json` union support | .NET 11 integration; separate from canonical scalar serialization intent. |
