@@ -9,7 +9,9 @@
     <ToolCommandName>incursa-appdefs</ToolCommandName>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <PackageId>Incursa.Generators.Tool</PackageId>
-    <Version>3.0.0</Version>
+    <Version>4.0.0</Version>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <Authors>Incursa</Authors>
     <Owners>Incursa</Owners>
     <Description>Deterministic validation, migration, and code generation for Incursa definitions.</Description>
@@ -19,7 +21,7 @@
     <RepositoryUrl>https://github.com/incursa/generators</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>nuget_logo.png</PackageIcon>
-    <PackageReleaseNotes>Adds portable Generator v2 validation, migration, deterministic C# and TypeScript/JavaScript materialization, selective generation, and drift checking while preserving app-definition modes.</PackageReleaseNotes>
+    <PackageReleaseNotes>Breaking Generator v2 release adding portable validation and migration, deterministic C# and TypeScript/JavaScript materialization, selective generation, drift checking, and retained app-definition modes. See the v2 migration guide.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

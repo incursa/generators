@@ -274,8 +274,14 @@ jobs:
           $version = [string]($manifest.packages | Where-Object packageId -EQ 'Incursa.Generators.Tool').version
           ./scripts/test-portable-tool-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion $version
 
+      - name: Validate release qualification contract
+        shell: pwsh
+        run: ./eng/Test-ReleaseQualification.ps1
+
       - name: Upload package artifacts
         uses: actions/upload-artifact@v4
         with:
           name: nupkgs
-          path: ./nupkgs/*.nupkg
+          path: |
+            ./nupkgs/*.nupkg
+            ./nupkgs/*.snupkg

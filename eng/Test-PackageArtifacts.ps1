@@ -41,6 +41,7 @@ $packageFiles = @(Get-ChildItem -LiteralPath $PackagePath -Filter "*.nupkg" -Fil
 if ($packageFiles.Count -eq 0) {
     throw "No NuGet packages found at '$PackagePath'."
 }
+$symbolPackageFiles = @(Get-ChildItem -LiteralPath $PackagePath -Filter "*.snupkg" -File -ErrorAction SilentlyContinue | Sort-Object Name)
 
 $failures = [System.Collections.Generic.List[string]]::new()
 $artifactsById = @{}
@@ -90,8 +91,11 @@ foreach ($packageFile in $packageFiles) {
             Add-Failure $failures "$($packageFile.Name): an SPDX license expression is required."
         }
         $repository = $metadata.SelectSingleNode("*[local-name()='repository']")
-        if ($null -eq $repository -or [string]::IsNullOrWhiteSpace($repository.GetAttribute("url")) -or $repository.GetAttribute("type") -ne "git") {
-            Add-Failure $failures "$($packageFile.Name): git repository metadata is missing or incomplete."
+        if ($null -eq $repository -or
+            [string]::IsNullOrWhiteSpace($repository.GetAttribute("url")) -or
+            [string]::IsNullOrWhiteSpace($repository.GetAttribute("commit")) -or
+            $repository.GetAttribute("type") -ne "git") {
+            Add-Failure $failures "$($packageFile.Name): git repository URL/commit metadata is missing or incomplete."
         }
 
         foreach ($assetName in @((Get-ElementText $metadata "icon"), (Get-ElementText $metadata "readme"))) {
@@ -112,6 +116,57 @@ foreach ($packageFile in $packageFiles) {
     finally { $archive.Dispose() }
 }
 
+$symbolsById = @{}
+foreach ($symbolPackageFile in $symbolPackageFiles) {
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($symbolPackageFile.FullName)
+    try {
+        $nuspecEntries = @($archive.Entries | Where-Object { $_.FullName.EndsWith(".nuspec", [System.StringComparison]::OrdinalIgnoreCase) })
+        if ($nuspecEntries.Count -ne 1) {
+            Add-Failure $failures "$($symbolPackageFile.Name): expected exactly one .nuspec file; found $($nuspecEntries.Count)."
+            continue
+        }
+
+        $reader = [System.IO.StreamReader]::new($nuspecEntries[0].Open())
+        try { [xml]$nuspec = $reader.ReadToEnd() } finally { $reader.Dispose() }
+        $metadata = $nuspec.SelectSingleNode("/*[local-name()='package']/*[local-name()='metadata']")
+        if ($null -eq $metadata) {
+            Add-Failure $failures "$($symbolPackageFile.Name): symbol package metadata was not found."
+            continue
+        }
+
+        $packageId = Get-ElementText $metadata "id"
+        $packageVersion = Get-ElementText $metadata "version"
+        if (-not $expectedById.ContainsKey($packageId)) {
+            Add-Failure $failures "$($symbolPackageFile.Name): symbol package '$packageId' is not expected in release group '$ReleaseGroup'."
+            continue
+        }
+        if ($symbolsById.ContainsKey($packageId)) {
+            Add-Failure $failures "$($symbolPackageFile.Name): duplicate symbol artifact for '$packageId'."
+            continue
+        }
+
+        $portablePdbs = @($archive.Entries | Where-Object {
+            $_.FullName.EndsWith(".pdb", [System.StringComparison]::OrdinalIgnoreCase) -and $_.Length -gt 0
+        })
+        if ($portablePdbs.Count -eq 0) {
+            Add-Failure $failures "$($symbolPackageFile.Name): no nonempty portable PDB was found."
+        }
+        foreach ($portablePdb in $portablePdbs) {
+            $stream = $portablePdb.Open()
+            try {
+                $signature = [byte[]]::new(4)
+                $read = $stream.Read($signature, 0, $signature.Length)
+                if ($read -ne 4 -or [System.Text.Encoding]::ASCII.GetString($signature) -ne "BSJB") {
+                    Add-Failure $failures "$($symbolPackageFile.Name): '$($portablePdb.FullName)' is not a portable PDB."
+                }
+            }
+            finally { $stream.Dispose() }
+        }
+        $symbolsById[$packageId] = $packageVersion
+    }
+    finally { $archive.Dispose() }
+}
+
 foreach ($package in $expectedPackages) {
     $packageId = [string]$package.packageId
     if (-not $artifactsById.ContainsKey($packageId)) {
@@ -121,6 +176,12 @@ foreach ($package in $expectedPackages) {
     if ($artifactsById[$packageId] -ne [string]$package.version) {
         Add-Failure $failures "Artifact '$packageId' has version '$($artifactsById[$packageId])'; expected '$($package.version)'."
     }
+    if (-not $symbolsById.ContainsKey($packageId)) {
+        Add-Failure $failures "Expected symbol artifact for '$packageId' was not found."
+    }
+    elseif ($symbolsById[$packageId] -ne [string]$package.version) {
+        Add-Failure $failures "Symbol artifact '$packageId' has version '$($symbolsById[$packageId])'; expected '$($package.version)'."
+    }
 }
 
 if ($failures.Count -gt 0) {
@@ -128,4 +189,4 @@ if ($failures.Count -gt 0) {
     throw "NuGet package artifact validation failed with $($failures.Count) error(s)."
 }
 
-Write-Host "Validated $($packageFiles.Count) NuGet package artifact(s) for release group '$ReleaseGroup', including required metadata, icon, and README assets."
+Write-Host "Validated $($packageFiles.Count) NuGet package artifact(s) and $($symbolPackageFiles.Count) symbol package(s) for release group '$ReleaseGroup', including source metadata, portable PDBs, icon, and README assets."

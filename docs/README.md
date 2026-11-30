@@ -6,6 +6,8 @@ Generator v2 is a language-neutral definition compiler with C# and TypeScript/Ja
 
 Use the [Generator v2 consumer guide](guides/generator-v2-consumer-guide.md) to choose a type family, author a portable definition, select a backend, and decide between build-time and materialized output. Its catalog, atomic, and composite examples are exercised by CI through both reference backends.
 
+Use the [Generator v2 4.0.0 migration guide](guides/migrating-to-generator-v2.md) for the complete breaking-change inventory, deterministic/manual migration steps, and local release-candidate qualification commands.
+
 The portable JSON definition is canonical. C# partial declarations are an extension convenience, not the language-neutral interchange format. Canonical serialized identities are persistent; internal indexes and generated layouts are not.
 
 ## Testing And Quality Lanes

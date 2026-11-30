@@ -3,13 +3,13 @@
     {
       "packageId": "Incursa.Generators",
       "projectPath": "src/Incursa.Generators/Incursa.Generators.csproj",
-      "version": "3.0.0",
+      "version": "4.0.0",
       "releaseGroup": "generator"
     },
     {
       "packageId": "Incursa.Generators.Tool",
       "projectPath": "src/Incursa.Generators.Tool/Incursa.Generators.Tool.csproj",
-      "version": "3.0.0",
+      "version": "4.0.0",
       "releaseGroup": "tool"
     }
   ]

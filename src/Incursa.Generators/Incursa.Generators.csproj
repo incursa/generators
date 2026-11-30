@@ -22,7 +22,9 @@
         <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
         <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
         <PackageId>Incursa.Generators</PackageId>
-        <Version>3.0.0</Version>
+        <Version>4.0.0</Version>
+        <IncludeSymbols>true</IncludeSymbols>
+        <SymbolPackageFormat>snupkg</SymbolPackageFormat>
         <Authors>Incursa</Authors>
         <Owners>Incursa</Owners>
         <Description>Roslyn source generators for strongly typed identifiers, enums, DTOs, and value objects from JSON or XML definitions. Requires a .NET 10 SDK / Roslyn 5.0 or newer compiler host; generated output supports the target profiles documented in the package README.</Description>
@@ -32,7 +34,7 @@
         <RepositoryUrl>https://github.com/incursa/generators</RepositoryUrl>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageIcon>nuget_logo.png</PackageIcon>
-        <PackageReleaseNotes>Breaking 3.0 release adding compact catalog-backed rich enums, invalid-default support, per-member metadata, configurable parsing normalization, and BCL-only generated output.</PackageReleaseNotes>
+        <PackageReleaseNotes>Breaking Generator v2 release adding portable catalog, atomic, and composite families; deterministic C# and TypeScript/JavaScript backends; materialization and drift checking; analyzers and code fixes; BCL-only core output; and explicit legacy-integration opt-ins. See the v2 migration guide.</PackageReleaseNotes>
         <NuspecProperties>id=$(PackageId);version=$(Version);authors=$(Authors)</NuspecProperties>
         <EnforceCodeStyleInBuild>True</EnforceCodeStyleInBuild>
     </PropertyGroup>
@@ -54,9 +56,13 @@
         </None>
         <None Remove="bin\Debug\\Incursa.Generators.dll" />
         <None Include="$(OutputPath)\$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="$(OutputPath)\$(AssemblyName).pdb" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\Incursa.Generators.Engine\bin\$(Configuration)\netstandard2.0\Incursa.Generators.Engine.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="..\Incursa.Generators.Engine\bin\$(Configuration)\netstandard2.0\Incursa.Generators.Engine.pdb" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\Incursa.Generators.CSharp\bin\$(Configuration)\netstandard2.0\Incursa.Generators.CSharp.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="..\Incursa.Generators.CSharp\bin\$(Configuration)\netstandard2.0\Incursa.Generators.CSharp.pdb" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\Incursa.Generators.CodeFixes\bin\$(Configuration)\netstandard2.0\Incursa.Generators.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="..\Incursa.Generators.CodeFixes\bin\$(Configuration)\netstandard2.0\Incursa.Generators.CodeFixes.pdb" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\..\assets\nuget_logo.png" Link="nuget_logo.png">
           <PackagePath>\</PackagePath>
           <Pack>True</Pack>
