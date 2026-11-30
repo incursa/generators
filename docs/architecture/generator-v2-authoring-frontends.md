@@ -2,7 +2,7 @@
 
 JSON is the canonical, portable authoring and interchange format for Generator v2. Canonical inputs use the versioned family schemas and the explicit suffixes `.catalog.json`, `.atomic.json`, and `.composite.json`. Definitions are local, pinned build inputs; parsing never downloads schemas, contexts, imports, or catalogs.
 
-`PortableJsonDefinitionFrontend` performs strict JSON parsing, duplicate-key rejection, portable envelope validation, target-language-key rejection, deterministic property ordering, capability-profile resolution, and conflict detection. It removes the non-semantic root `$schema` annotation when producing canonical semantic JSON, preserves array order and numeric token text, and returns immutable `PortableDefinitionDocument` values. Source paths and JSON pointers remain attached for the semantic-validation stage.
+`PortableJsonDefinitionFrontend` performs strict JSON parsing, duplicate-key rejection, portable envelope validation, target-language-key rejection, deterministic property ordering, capability-profile resolution, conflict detection, and UTF-8 token source mapping. It removes the non-semantic root `$schema` annotation when producing canonical semantic JSON, preserves array order and numeric token text, and returns immutable `PortableDefinitionDocument` values. Source paths, JSON pointers, lines, and columns remain attached through semantic validation and backend negotiation.
 
 YAML is not supported in v2. It may be reconsidered only with deterministic scalar rules, duplicate-key rejection, equivalent source mapping, bounded secure parsing, a maintained schema/tooling story, and byte-stable normalization to the canonical JSON semantics. YAML is never a persistence or interchange identity.
 
