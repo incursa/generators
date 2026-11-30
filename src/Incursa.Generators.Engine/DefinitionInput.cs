@@ -7,8 +7,8 @@ public sealed record DefinitionInput
         if (string.IsNullOrWhiteSpace(logicalPath)) throw new ArgumentException("A logical path is required.", nameof(logicalPath));
         if (content is null) throw new ArgumentNullException(nameof(content));
         LogicalPath = logicalPath.Replace('\\', '/');
-        Content = NormalizeLineEndings(content);
-        ContentHash = Engine.ContentHash.Compute(Content);
+        Content = content;
+        ContentHash = Engine.ContentHash.Compute(NormalizeLineEndings(content));
     }
 
     public string LogicalPath { get; }

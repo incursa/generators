@@ -140,7 +140,7 @@ public sealed class DeterministicEngineTests
             references: [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)]);
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [generator.AsSourceGenerator()],
-            additionalTexts: [new TestAdditionalText("a.testv2", "{}")]);
+            additionalTexts: [new TestAdditionalText("a.testv2", "{\n  x")]);
 
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
         var diagnostic = diagnostics.Single(item => string.Equals(item.Id, "TEST001", StringComparison.Ordinal));
@@ -148,10 +148,71 @@ public sealed class DeterministicEngineTests
         diagnostic.Location.GetLineSpan().StartLinePosition.ShouldBe(new LinePosition(1, 2));
     }
 
+    [Theory]
+    [InlineData("invalid.atomic.json", "{\n  \"schemaVersion\": \"2.0\",\n  \"family\": \"atomic\",\n  \"id\": \"not valid!\",\n  \"storage\": \"string\"\n}", "GENV2106", "\"id\"")]
+    [InlineData("unknown.atomic.json", "{\n  \"schemaVersion\": \"2.0\",\n  \"family\": \"atomic\",\n  \"id\": \"Example.Value\",\n  \"storage\": \"string\",\n  \"unknown\": true\n}", "GENV2301", "\"unknown\"")]
+    [InlineData("unsupported.atomic.json", "{\n  \"schemaVersion\": \"2.0\",\n  \"family\": \"atomic\",\n  \"id\": \"Example.Value\",\n  \"storage\": \"mystery\"\n}", "GENV2303", "\"storage\"")]
+    [InlineData("duplicate.catalog.json", "{\n  \"schemaVersion\": \"2.0\",\n  \"family\": \"catalog\",\n  \"id\": \"Example.Code\",\n  \"values\": {\n    \"First\": { \"identity\": \"same\" },\n    \"Second\": { \"identity\": \"same\" }\n  }\n}", "GENV2304", "\"identity\"")]
+    public void V2_adapter_reports_narrow_semantic_spans_and_emits_no_invalid_source(
+        string path,
+        string content,
+        string diagnosticId,
+        string expectedToken)
+    {
+        var result = RunV2(path, content);
+
+        result.GeneratedTrees.ShouldBeEmpty();
+        var diagnostic = result.Diagnostics.Single(item => string.Equals(item.Id, diagnosticId, StringComparison.Ordinal));
+        diagnostic.Location.ShouldNotBe(Location.None);
+        diagnostic.Location.GetLineSpan().Path.ShouldBe(path);
+        content.Substring(diagnostic.Location.SourceSpan.Start, diagnostic.Location.SourceSpan.Length).ShouldBe(expectedToken);
+    }
+
+    [Fact]
+    public void V2_adapter_maps_malformed_JSON_to_the_failure_position()
+    {
+        const string content = "{\n  \"schemaVersion\": \"2.0\",\n  \"family\": \"atomic\",";
+        var result = RunV2("broken.atomic.json", content);
+
+        result.GeneratedTrees.ShouldBeEmpty();
+        var diagnostic = result.Diagnostics.Single(item => string.Equals(item.Id, "GENV2102", StringComparison.Ordinal));
+        diagnostic.Location.GetLineSpan().Path.ShouldBe("broken.atomic.json");
+        diagnostic.Location.SourceSpan.Start.ShouldBeGreaterThanOrEqualTo(content.Length - 1);
+    }
+
+    [Fact]
+    public void V2_adapter_preserves_primary_and_related_locations_for_conflicting_inputs()
+    {
+        const string first = "{\"schemaVersion\":\"2.0\",\"family\":\"atomic\",\"id\":\"Example.Value\",\"storage\":\"string\"}";
+        const string second = "{\"schemaVersion\":\"2.0\",\"family\":\"atomic\",\"id\":\"Example.Value\",\"storage\":\"int32\"}";
+        var result = RunV2(("a.atomic.json", first), ("b.atomic.json", second));
+
+        result.GeneratedTrees.ShouldBeEmpty();
+        var diagnostic = result.Diagnostics.Single(item => string.Equals(item.Id, "GENV2108", StringComparison.Ordinal));
+        diagnostic.Location.GetLineSpan().Path.ShouldBe("a.atomic.json");
+        diagnostic.AdditionalLocations.Single().GetLineSpan().Path.ShouldBe("b.atomic.json");
+        first.Substring(diagnostic.Location.SourceSpan.Start, diagnostic.Location.SourceSpan.Length).ShouldBe("\"id\"");
+    }
+
     private static GenerationResult Generate(params DefinitionInput[] inputs)
     {
         var engine = new DeterministicGenerationEngine<TestModel>(new TestFrontend(), new TestBackend());
         return engine.Generate(new GenerationRequest(new DefinitionBatch(inputs), ["canonical-text"]));
+    }
+
+    private static GeneratorDriverRunResult RunV2(string path, string content) => RunV2((path, content));
+
+    private static GeneratorDriverRunResult RunV2(params (string Path, string Content)[] inputs)
+    {
+        var compilation = CSharpCompilation.Create(
+            "V2DiagnosticProbe",
+            syntaxTrees: [],
+            references: [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)]);
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            generators: [new V2DiagnosticIncrementalGenerator().AsSourceGenerator()],
+            additionalTexts: inputs.Select(static item => (AdditionalText)new TestAdditionalText(item.Path, item.Content)));
+        driver = driver.RunGenerators(compilation, TestContext.Current.CancellationToken);
+        return driver.GetRunResult();
     }
 
     private sealed record TestModel(IReadOnlyList<string> Paths);
@@ -201,6 +262,25 @@ public sealed class DeterministicEngineTests
             var engine = new DeterministicGenerationEngine<TestModel>(new DiagnosticFrontend(), new TestBackend());
             new RoslynIncrementalGenerationAdapter<TestModel>(engine, [".testv2"]).Initialize(context);
         }
+    }
+
+    private sealed class V2DiagnosticIncrementalGenerator : IIncrementalGenerator
+    {
+        public void Initialize(IncrementalGeneratorInitializationContext context)
+        {
+            var engine = new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), new V2DiagnosticBackend());
+            new RoslynIncrementalGenerationAdapter<SemanticIrModel>(engine, [".atomic.json", ".catalog.json", ".composite.json"]).Initialize(context);
+        }
+    }
+
+    private sealed class V2DiagnosticBackend : IGenerationBackend<SemanticIrModel>
+    {
+        public BackendCapabilityProfile Capabilities { get; } = new("diagnostic-test", "1.0", []);
+
+        public IReadOnlyList<GeneratedArtifact> LowerAndEmit(
+            SemanticDocument<SemanticIrModel> document,
+            ICollection<GenerationDiagnostic> diagnostics,
+            CancellationToken cancellationToken) => [new GeneratedArtifact("unexpected.g.cs", "// valid")];
     }
 
     private sealed class TestIncrementalGenerator : IIncrementalGenerator

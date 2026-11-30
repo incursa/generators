@@ -1,6 +1,7 @@
 namespace Incursa.Generators.AppDefinitions.Input;
 
 using System.Globalization;
+using System.Xml;
 using System.Xml.Linq;
 using Incursa.Generators.AppDefinitions.Diagnostics;
 using Incursa.Generators.AppDefinitions.Model;
@@ -45,7 +46,10 @@ public sealed class AppDefinitionParser
         }
         catch (Exception exception)
         {
-            diagnostics.AddError("APPDEF011", $"Failed to parse XML definition '{filePath}'. {exception.Message}", SourceLocation.FromFile(filePath));
+            var location = exception is XmlException xmlException
+                ? new SourceLocation(Path.GetFullPath(filePath), xmlException.LineNumber, xmlException.LinePosition)
+                : SourceLocation.FromFile(filePath);
+            diagnostics.AddError("APPDEF011", $"Failed to parse XML definition '{filePath}'. {exception.Message}", location);
             return null;
         }
 

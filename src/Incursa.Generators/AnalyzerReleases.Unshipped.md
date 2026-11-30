@@ -5,4 +5,9 @@
 
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
-BG001 | Incursa.Generators | Error | Diagnostics
+BG001 | IncursaGenerators | Error | Generator failure
+BG002 | IncursaGenerators | Warning | Input skipped
+BG003 | IncursaGenerators | Warning | Duplicate generated hint name
+BG004 | IncursaGenerators | Error | Definition validation failure
+BG005 | IncursaGenerators | Error | Missing required property
+BG006 | IncursaGenerators | Warning | Definition validation warning

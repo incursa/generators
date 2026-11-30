@@ -49,7 +49,7 @@ public sealed class GenericBackedTypeSourceGenerator : IIncrementalGenerator
                 var generated = Generate(file.Path, file.Content!, licenseHeader, productionContext.CancellationToken);
                 if (generated == null || !generated.Any())
                 {
-                    GeneratorDiagnostics.ReportSkipped(productionContext, $"No output generated for '{file.Path}'. Ensure required <GenericBacked> elements are present.");
+                    GeneratorDiagnostics.ReportSkipped(productionContext, $"No output generated for '{file.Path}'. Ensure required <GenericBacked> elements are present.", file.Path);
                     return;
                 }
 
@@ -59,7 +59,7 @@ public sealed class GenericBackedTypeSourceGenerator : IIncrementalGenerator
                     productionContext.CancellationToken.ThrowIfCancellationRequested();
                     if (!addedHintNames.Add(fileName))
                     {
-                        GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName);
+                        GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName, file.Path);
                         continue;
                     }
                     productionContext.AddSource(CSharpEmission.HintName(file.Content ?? file.Path, fileName), source);
@@ -67,7 +67,7 @@ public sealed class GenericBackedTypeSourceGenerator : IIncrementalGenerator
             }
             catch (Exception ex)
             {
-                GeneratorDiagnostics.ReportError(productionContext, $"GenericBackedTypeSourceGenerator failed for '{file.Path}'", ex);
+                GeneratorDiagnostics.ReportError(productionContext, $"GenericBackedTypeSourceGenerator failed for '{file.Path}'", ex, file.Path);
             }
         });
     }
