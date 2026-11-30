@@ -72,6 +72,24 @@ internal static class GeneratorDiagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkUri);
 
+    private static readonly DiagnosticDescriptor IntegrationNotEnabledDescriptor = new(
+        id: "BG008",
+        title: "Runtime integration not enabled",
+        messageFormat: "Definition requires the '{0}' legacy integration; set '{1}' to 'true' and reference its runtime dependency, or migrate to a BCL-core Generator v2 family",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkUri);
+
+    private static readonly DiagnosticDescriptor IntegrationDependencyMissingDescriptor = new(
+        id: "BG009",
+        title: "Runtime integration dependency missing",
+        messageFormat: "Generator integration '{0}' is enabled, but required type '{1}' is not available in the consumer compilation",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkUri);
+
     public static void ReportError(SourceProductionContext context, string message, Exception? exception = null, string? filePath = null)
     {
         var messageBuilder = new StringBuilder();
@@ -152,6 +170,27 @@ internal static class GeneratorDiagnostics
                 options.InvalidOptionValue));
         }
     }
+
+    public static void ReportIntegrationNotEnabled(
+        SourceProductionContext context,
+        string integration,
+        string propertyName,
+        string? filePath) =>
+        context.ReportDiagnostic(Diagnostic.Create(
+            IntegrationNotEnabledDescriptor,
+            CreateFileLocation(filePath),
+            integration,
+            propertyName));
+
+    public static void ReportIntegrationDependencyMissing(
+        SourceProductionContext context,
+        string integration,
+        string requiredType) =>
+        context.ReportDiagnostic(Diagnostic.Create(
+            IntegrationDependencyMissingDescriptor,
+            Location.None,
+            integration,
+            requiredType));
 
     private static Location CreateFileLocation(string? filePath) => string.IsNullOrWhiteSpace(filePath)
         ? Location.None

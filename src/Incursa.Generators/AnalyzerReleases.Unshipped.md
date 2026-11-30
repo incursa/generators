@@ -12,3 +12,5 @@ BG004 | IncursaGenerators | Error | Definition validation failure
 BG005 | IncursaGenerators | Error | Missing required property
 BG006 | IncursaGenerators | Warning | Definition validation warning
 BG007 | IncursaGenerators | Error | Invalid generator option
+BG008 | IncursaGenerators | Error | Legacy runtime integration not explicitly enabled
+BG009 | IncursaGenerators | Error | Enabled runtime integration dependency missing

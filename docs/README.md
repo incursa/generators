@@ -363,6 +363,9 @@ The legacy profile remains the default. Catalog mode keeps metadata in static ta
 | `BG004` | Error | Validation error |
 | `BG005` | Error | Missing required property |
 | `BG006` | Warning | Validation warning |
+| `BG007` | Error | Invalid compiler-visible generator option |
+| `BG008` | Error | Required optional runtime integration not enabled |
+| `BG009` | Error | Enabled runtime integration dependency missing |
 
 ## Schema Validation
 

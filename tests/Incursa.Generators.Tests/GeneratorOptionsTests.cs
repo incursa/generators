@@ -50,6 +50,17 @@ public sealed class GeneratorOptionsTests
     }
 
     [Fact]
+    public void Enabled_integration_requires_its_runtime_dependency()
+    {
+        var result = Run("true", includeEntityFramework: false);
+
+        var diagnostic = result.Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Id.ShouldBe("BG009");
+        diagnostic.GetMessage().ShouldContain("ValueConverter");
+        result.GeneratedHintNames.Length.ShouldBe(3);
+    }
+
+    [Fact]
     public async Task Concurrent_compilations_cannot_influence_each_other()
     {
         var enabledTask = Task.Run(() => Run("true"), TestContext.Current.CancellationToken);
@@ -62,10 +73,13 @@ public sealed class GeneratorOptionsTests
         results.SelectMany(static result => result.Diagnostics).ShouldBeEmpty();
     }
 
-    private static RunOutcome Run(string? optionValue)
+    private static RunOutcome Run(string? optionValue, bool includeEntityFramework = true)
     {
         var compilation = CSharpCompilation.Create(
             "GeneratorOptionsProbe",
+            syntaxTrees: includeEntityFramework
+                ? [CSharpSyntaxTree.ParseText("namespace Microsoft.EntityFrameworkCore.Storage.ValueConversion { public abstract class ValueConverter<TModel, TProvider> { } }")]
+                : [],
             references: [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)]);
         var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (optionValue is not null)

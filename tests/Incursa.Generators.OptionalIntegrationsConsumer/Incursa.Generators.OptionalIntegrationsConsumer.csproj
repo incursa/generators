@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GeneratorPackageVersion Condition="'$(GeneratorPackageVersion)' == ''">0.0.0-local</GeneratorPackageVersion>
+    <IncursaGenerateValueConverters>true</IncursaGenerateValueConverters>
+    <IncursaEnableFluentValidationIntegration>true</IncursaEnableFluentValidationIntegration>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" Version="12.2.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
+    <PackageReference Include="Incursa.Generators"
+                      Version="$(GeneratorPackageVersion)"
+                      IncludeAssets="analyzers;build;buildTransitive;contentFiles"
+                      PrivateAssets="all" />
+  </ItemGroup>
+</Project>

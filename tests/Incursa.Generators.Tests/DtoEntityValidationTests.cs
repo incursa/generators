@@ -5,6 +5,7 @@ using System.Text;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 using Shouldly;
 using Xunit;
@@ -60,16 +61,45 @@ public static class DtoEntityValidationTests
         var parseOptions = new CSharpParseOptions(LanguageVersion.LatestMajor);
         var compilation = CSharpCompilation.Create(
             assemblyName: "Tests",
+            syntaxTrees: [CSharpSyntaxTree.ParseText("namespace FluentValidation { public abstract class AbstractValidator<T> { } }")],
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         var driver = CSharpGeneratorDriver.Create(
             generators: new[] { generator.AsSourceGenerator() },
             parseOptions: parseOptions,
-            additionalTexts: additionalTexts);
+            additionalTexts: additionalTexts,
+            optionsProvider: new TestAnalyzerConfigOptionsProvider());
 
         driver = (CSharpGeneratorDriver)driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _, Xunit.TestContext.Current.CancellationToken);
         var runResult = driver.GetRunResult();
         return runResult.Diagnostics;
+    }
+
+    private sealed class TestAnalyzerConfigOptionsProvider : AnalyzerConfigOptionsProvider
+    {
+        private static readonly AnalyzerConfigOptions Empty = new TestAnalyzerConfigOptions(false);
+        private static readonly AnalyzerConfigOptions Global = new TestAnalyzerConfigOptions(true);
+
+        public override AnalyzerConfigOptions GlobalOptions => Global;
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Empty;
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Empty;
+    }
+
+    private sealed class TestAnalyzerConfigOptions(bool enabled) : AnalyzerConfigOptions
+    {
+        public override bool TryGetValue(string key, out string value)
+        {
+            if (enabled && string.Equals(key, "build_property.IncursaEnableFluentValidationIntegration", StringComparison.OrdinalIgnoreCase))
+            {
+                value = "true";
+                return true;
+            }
+
+            value = string.Empty;
+            return false;
+        }
     }
 
     private sealed class InMemoryAdditionalText : AdditionalText

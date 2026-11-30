@@ -57,6 +57,17 @@ Entity Framework Core `ValueConverter` source is disabled by default. Projects t
 </PropertyGroup>
 ```
 
+Legacy DTO/entity and FastId-backed definitions are also disabled unless their runtime integrations are explicitly selected:
+
+```xml
+<PropertyGroup>
+  <IncursaEnableFluentValidationIntegration>true</IncursaEnableFluentValidationIntegration>
+  <IncursaEnableFastIdIntegration>true</IncursaEnableFastIdIntegration>
+</PropertyGroup>
+```
+
+The consumer must reference the corresponding runtime library. Missing opt-in and missing-dependency cases report `BG008` and `BG009`; the generator does not emit source that references an unavailable integration. New definitions should prefer the BCL-only Generator v2 catalog, atomic, and composite families.
+
 The option accepts only `true` or `false` (case-insensitive). Any other non-empty value reports `BG007` and suppresses affected output. The option is an immutable input to each Roslyn compilation; generator behavior cannot be changed through process-global state.
 
 ## Generated Type Characteristics
@@ -78,7 +89,7 @@ The package emits diagnostics (`BG00x`) for malformed definitions, duplicate out
 - .NET 8 and .NET 9 are not supported v2 rows because both reached end of support on November 10, 2026
 - `netstandard2.0`, .NET Framework, and other older consumer targets require an explicitly qualified compatibility profile; the generator must not infer support merely because its analyzer assembly targets `netstandard2.0`
 - Modern APIs are selected from the consumer compilation's available symbols and effective C# language version, not by parsing a target-framework string
-- The generator package has no `CommunityToolkit.Diagnostics` or `FluentValidation` package dependency. DTO/entity definitions expose FluentValidation APIs and therefore require the consuming DTO project to reference `FluentValidation` directly.
+- The generator package has no `CommunityToolkit.Diagnostics`, Entity Framework Core, FluentValidation, or FastId package dependency. Explicit legacy integrations require the consuming project to reference their runtime library directly.
 
 The complete capability and omission policy is documented in [the Generator v2 capability matrix](https://github.com/incursa/generators/blob/main/docs/architecture/generator-v2-capability-matrix.md).
 
