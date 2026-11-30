@@ -14,6 +14,7 @@
 
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SourceItemType" />
     <CompilerVisibleProperty Include="GeneratedCodeLicenseHeader" />
+    <CompilerVisibleProperty Include="ProjectDir" />
   </ItemGroup>
 
   <!--Fix for Source Generator: https://github.com/dotnet/roslyn/issues/47786 -->

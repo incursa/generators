@@ -40,6 +40,13 @@ try {
         $nuspec.Contains('FluentValidation', [System.StringComparison]::OrdinalIgnoreCase)) {
         throw 'The generator package still declares CommunityToolkit.Diagnostics or FluentValidation.'
     }
+
+    $engineEntry = $packageArchive.Entries |
+        Where-Object { $_.FullName.Equals('analyzers/dotnet/cs/Incursa.Generators.Engine.dll', [System.StringComparison]::OrdinalIgnoreCase) } |
+        Select-Object -First 1
+    if ($null -eq $engineEntry -or $engineEntry.Length -eq 0) {
+        throw 'The generator package does not contain the backend-neutral engine analyzer dependency.'
+    }
 }
 finally {
     $packageArchive.Dispose()

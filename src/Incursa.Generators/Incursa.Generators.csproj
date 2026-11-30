@@ -38,6 +38,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Incursa.Generators.Engine\Incursa.Generators.Engine.csproj" PrivateAssets="all" />
         <!-- The Roslyn APIs for creating generators -->
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" Version="5.0.0" />
         <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" Version="3.11.0" />
@@ -52,6 +53,7 @@
         </None>
         <None Remove="bin\Debug\\Incursa.Generators.dll" />
         <None Include="$(OutputPath)\$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="..\Incursa.Generators.Engine\bin\$(Configuration)\netstandard2.0\Incursa.Generators.Engine.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\..\assets\nuget_logo.png" Link="nuget_logo.png">
           <PackagePath>\</PackagePath>
           <Pack>True</Pack>

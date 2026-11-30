@@ -5,6 +5,7 @@
     <Platform Name="x86" />
   </Configurations>
   <Folder Name="/src/">
+    <Project Path="src/Incursa.Generators.Engine/Incursa.Generators.Engine.csproj" />
     <Project Path="src/Incursa.Generators.AppDefinitions/Incursa.Generators.AppDefinitions.csproj" />
     <Project Path="src/Incursa.Generators.Tool/Incursa.Generators.Tool.csproj" />
   </Folder>

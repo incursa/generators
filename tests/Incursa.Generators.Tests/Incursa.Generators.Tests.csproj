@@ -16,6 +16,7 @@
     <None Include="..\..\examples\v2\*.json" Link="SchemaV2\Examples\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Incursa.Generators.Engine\Incursa.Generators.Engine.csproj" />
     <ProjectReference Include="..\..\src\Incursa.Generators\Incursa.Generators.csproj" />
   </ItemGroup>
 </Project>
