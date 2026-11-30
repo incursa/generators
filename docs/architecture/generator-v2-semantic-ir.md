@@ -35,7 +35,7 @@ Canonical catalog identities and canonical composite encodings are persistence i
 - atomic storage and validation rules; and
 - ordered composite parts plus delimiter, escaping, version, and maximum-length intent.
 
-Reusable `SemanticExactNumber` and `SemanticTransform` contracts model arbitrary integers, exact decimals, rationals, approximate values with precision/error metadata, fixed/affine/external transforms, direction, overflow, rounding, and context requirements. Numeric bounds already retain parsed exact-number structure. The separately queued exact-number/transform slice wires relationship declarations and complete arithmetic validation into these contracts; it does not introduce units or currencies as Generator concepts.
+Reusable `SemanticExactNumber`, `SemanticNumericInterval`, and `SemanticTransform` contracts model arbitrary integers, exact decimals, reduced rationals, approximate values with explicit precision/error metadata, fixed/affine/external transforms, direction, exactness, overflow, rounding, inverse/composition permissions, and context requirements. Atomic transform declarations are validated as relationships between numeric generated definitions. See `generator-v2-exact-numbers-and-transforms.md`; these contracts do not introduce units or currencies as Generator concepts.
 
 No IR contract contains a namespace, CLR reflection type, Roslyn symbol, C# attribute/expression, Java/TypeScript type name, SQL type, import, or executable transform.
 
@@ -59,6 +59,14 @@ Semantic diagnostics:
 | `GENV2308` | A required positional part follows an optional part. |
 | `GENV2309` | Exact-number shape is incomplete or incompatible. |
 | `GENV2310` | Generated-definition type reference does not resolve in the compilation. |
+| `GENV2311` | A transform declaration is malformed, contains an unknown property, or uses unsupported vocabulary. |
+| `GENV2312` | A transform interval is malformed, empty, or not deterministically orderable. |
+| `GENV2313` | An exact or approximate number is incomplete or noncanonical. |
+| `GENV2314` | A transform name is duplicated. |
+| `GENV2315` | A transform lacks its definition capability opt-in. |
+| `GENV2316` | Transform coefficients, exactness, direction, or inversion semantics are incompatible. |
+| `GENV2317` | A transform target does not resolve in the compilation. |
+| `GENV2318` | A transform source or target is not a numeric atomic definition. |
 
 Backend negotiation diagnostics:
 
@@ -68,10 +76,14 @@ Backend negotiation diagnostics:
 | `GENV2402` | Backend has no explicit representation for a used primitive. |
 | `GENV2403` | Backend does not support a resolved semantic capability. |
 | `GENV2404` | An exact number exceeds declared backend integer/decimal limits. |
+| `GENV2405` | Backend does not support a required exact-number kind. |
+| `GENV2406` | Backend does not support a required transform form. |
+| `GENV2407` | Backend cannot preserve a required exactness, rounding, overflow, inversion, or composition policy. |
+| `GENV2408` | Backend does not advertise a named external transform evaluator. |
 
 ## Backend boundary
 
-`SemanticBackendProfile` declares the backend ID/version, supported semantic IR versions, explicit primitive representations, supported resolved capability tokens, and numeric integer-bit/decimal precision/scale limits. `SemanticIrBackend` negotiates the validated model before calling `EmitValidated`. Missing mappings or capabilities stop emission.
+`SemanticBackendProfile` declares the backend ID/version, supported semantic IR versions, explicit primitive representations, supported resolved capability tokens, exact-number kinds, transform forms and policies, and numeric integer-bit/decimal precision/scale limits. `SemanticIrBackend` negotiates the validated model before calling `EmitValidated`. Missing mappings or capabilities stop emission.
 
 Language-specific representations such as C# `decimal`/`BigInteger`, Java `BigDecimal`/`BigInteger`, JavaScript `BigInt`/string/decimal-library values, and SQL precision exist only in lowering profiles. A backend cannot silently substitute a weaker representation.
 

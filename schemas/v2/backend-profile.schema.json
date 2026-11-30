@@ -32,6 +32,16 @@
         "rounding": { "type": "array", "uniqueItems": true, "items": { "enum": ["none", "toEven", "awayFromZero", "towardZero", "floor", "ceiling"] } }
       }
     },
+    "numericCapabilities": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "exactNumberKinds": { "type": "array", "uniqueItems": true, "items": { "enum": ["integer", "decimal", "rational", "approximate"] } },
+        "transformKinds": { "type": "array", "uniqueItems": true, "items": { "enum": ["scale", "affine", "external"] } },
+        "exactness": { "type": "array", "uniqueItems": true, "items": { "enum": ["exact", "approximate", "contextual"] } },
+        "inverse": { "type": "array", "uniqueItems": true, "items": { "enum": ["forbidden", "allowed", "required"] } },
+        "composition": { "type": "array", "uniqueItems": true, "items": { "enum": ["forbidden", "allowed"] } }
+      }
+    },
     "capabilities": { "type": "object", "additionalProperties": { "type": ["boolean", "string", "number", "integer"] } }
   }
 }

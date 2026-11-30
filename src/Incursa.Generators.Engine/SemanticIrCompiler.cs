@@ -1,5 +1,8 @@
 namespace Incursa.Generators.Engine;
 
+using System.Globalization;
+using System.Numerics;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 
 public sealed class SemanticIrCompiler
@@ -44,7 +47,7 @@ public sealed class SemanticIrCompiler
         foreach (var property in document.Family switch
         {
             PortableDefinitionFamily.Catalog => new[] { "openness", "defaultBehavior", "parsing", "metadata", "values" },
-            PortableDefinitionFamily.Atomic => new[] { "storage", "defaultBehavior", "normalization", "validation" },
+            PortableDefinitionFamily.Atomic => new[] { "storage", "defaultBehavior", "normalization", "validation", "transforms" },
             PortableDefinitionFamily.Composite => new[] { "parts", "encoding" },
             _ => Array.Empty<string>(),
         }) known.Add(property);
@@ -81,6 +84,7 @@ public sealed class SemanticIrCompiler
             members,
             parts: Array.Empty<SemanticCompositePart>(),
             encoding: null,
+            transforms: Array.Empty<SemanticTransform>(),
             ParseSources(document, root, "/sources"));
     }
 
@@ -96,6 +100,8 @@ public sealed class SemanticIrCompiler
         var normalization = ParseStringArray(root, "normalization");
         ValidateNormalization(document, storage, normalization, diagnostics);
         var validation = ParseValidation(document, root, diagnostics);
+        var transforms = ParseTransforms(document, root, diagnostics);
+        ValidateTransforms(document, transforms, diagnostics);
         if (ErrorCount(diagnostics) != initialErrors || storage is null) return null;
         return Create(
             document,
@@ -109,6 +115,7 @@ public sealed class SemanticIrCompiler
             members: Array.Empty<SemanticCatalogMember>(),
             parts: Array.Empty<SemanticCompositePart>(),
             encoding: null,
+            transforms,
             ParseSources(document, root, "/sources"));
     }
 
@@ -134,6 +141,7 @@ public sealed class SemanticIrCompiler
             members: Array.Empty<SemanticCatalogMember>(),
             parts,
             encoding,
+            transforms: Array.Empty<SemanticTransform>(),
             ParseSources(document, root, "/sources"));
     }
 
@@ -149,6 +157,7 @@ public sealed class SemanticIrCompiler
         IEnumerable<SemanticCatalogMember> members,
         IEnumerable<SemanticCompositePart> parts,
         SemanticCompositeEncoding? encoding,
+        IEnumerable<SemanticTransform> transforms,
         IEnumerable<SemanticSourceReference> sources)
     {
         var definition = new SemanticIrDefinition(
@@ -164,6 +173,7 @@ public sealed class SemanticIrCompiler
             members,
             parts,
             encoding,
+            transforms,
             sources,
             document.Capabilities,
             document.Locations,
@@ -181,6 +191,7 @@ public sealed class SemanticIrCompiler
             definition.Members,
             definition.Parts,
             definition.Encoding,
+            definition.Transforms,
             definition.Sources,
             definition.Capabilities,
             definition.Locations,
@@ -312,14 +323,17 @@ public sealed class SemanticIrCompiler
         var kind = kindElement.GetString();
         try
         {
-            return kind switch
+            ValidateExactNumberProperties(document, value, kind, pointer, diagnostics);
+            var result = kind switch
             {
                 "integer" => new SemanticExactNumber(SemanticExactNumberKind.Integer, Value: value.GetProperty("value").GetString()),
                 "decimal" => new SemanticExactNumber(SemanticExactNumberKind.Decimal, Coefficient: value.GetProperty("coefficient").GetString(), Scale: value.GetProperty("scale").GetInt32()),
                 "rational" => new SemanticExactNumber(SemanticExactNumberKind.Rational, Numerator: value.GetProperty("numerator").GetString(), Denominator: value.GetProperty("denominator").GetString()),
-                "approximate" => new SemanticExactNumber(SemanticExactNumberKind.Approximate, Value: value.GetProperty("value").GetString(), Precision: value.GetProperty("precision").GetInt32(), AbsoluteError: OptionalString(value, "absoluteError")),
+                "approximate" => new SemanticExactNumber(SemanticExactNumberKind.Approximate, Value: value.GetProperty("value").GetString(), Precision: value.GetProperty("precision").GetInt32(), AbsoluteError: OptionalString(value, "absoluteError"), RelativeError: OptionalString(value, "relativeError")),
                 _ => InvalidExactNumber(document, pointer, diagnostics),
             };
+            if (result is not null && !ValidateExactNumber(document, result, pointer, diagnostics)) return null;
+            return result;
         }
         catch (InvalidOperationException)
         {
@@ -343,6 +357,74 @@ public sealed class SemanticIrCompiler
         }
     }
 
+    private static bool ValidateExactNumber(
+        PortableDefinitionDocument document,
+        SemanticExactNumber number,
+        string pointer,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        var message = number.Kind switch
+        {
+            SemanticExactNumberKind.Integer => IsCanonicalInteger(number.Value) ? null : "Integer exact numbers require canonical base-10 digits.",
+            SemanticExactNumberKind.Decimal => ValidateDecimal(number),
+            SemanticExactNumberKind.Rational => ValidateRational(number),
+            SemanticExactNumberKind.Approximate => ValidateApproximate(number),
+            _ => throw new ArgumentOutOfRangeException(nameof(number)),
+        };
+        if (message is not null)
+        {
+            Add(diagnostics, "GENV2313", message, document, pointer);
+            return false;
+        }
+
+        return true;
+    }
+
+    private static string? ValidateDecimal(SemanticExactNumber number)
+    {
+        if (!IsCanonicalInteger(number.Coefficient) || number.Scale is null || number.Scale < 0) return "Decimal exact numbers require a canonical coefficient and nonnegative scale.";
+        return number.Scale > 0 && number.Coefficient!.EndsWith("0", StringComparison.Ordinal)
+            ? "Decimal exact numbers must not contain redundant trailing coefficient zeroes."
+            : null;
+    }
+
+    private static string? ValidateRational(SemanticExactNumber number)
+    {
+        if (!IsCanonicalInteger(number.Numerator) || !IsCanonicalUnsignedInteger(number.Denominator)) return "Rational exact numbers require canonical numerator and positive denominator digits.";
+        var numerator = BigInteger.Parse(number.Numerator!, NumberStyles.Integer, CultureInfo.InvariantCulture);
+        var denominator = BigInteger.Parse(number.Denominator!, NumberStyles.None, CultureInfo.InvariantCulture);
+        if (denominator <= BigInteger.Zero) return "Rational denominators must be greater than zero.";
+        return BigInteger.GreatestCommonDivisor(BigInteger.Abs(numerator), denominator) != BigInteger.One
+            ? "Rational exact numbers must be reduced to lowest terms."
+            : null;
+    }
+
+    private static string? ValidateApproximate(SemanticExactNumber number)
+    {
+        if (!IsCanonicalApproximate(number.Value) || number.Precision is null || number.Precision <= 0) return "Approximate numbers require a canonical value and positive precision.";
+        var errorCount = (number.AbsoluteError is null ? 0 : 1) + (number.RelativeError is null ? 0 : 1);
+        if (errorCount != 1) return "Approximate numbers require exactly one absoluteError or relativeError value.";
+        var error = number.AbsoluteError ?? number.RelativeError;
+        return !IsCanonicalApproximate(error) || error!.StartsWith("-", StringComparison.Ordinal) || IsNumericZero(error)
+            ? "Approximation error metadata must be canonical and greater than zero."
+            : null;
+    }
+
+    private static bool IsCanonicalInteger(string? value) =>
+        value is not null && Regex.IsMatch(value, "^-?(0|[1-9][0-9]*)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1));
+
+    private static bool IsCanonicalUnsignedInteger(string? value) =>
+        value is not null && Regex.IsMatch(value, "^(0|[1-9][0-9]*)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1));
+
+    private static bool IsCanonicalApproximate(string? value) =>
+        value is not null && Regex.IsMatch(value, "^-?(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?([eE][+-]?(0|[1-9][0-9]*))?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1));
+
+    private static bool IsNumericZero(string value)
+    {
+        var mantissa = value.TrimStart('-').Split('e', 'E')[0];
+        return mantissa.All(static character => character is '0' or '.');
+    }
+
     private static SemanticExactNumber? InvalidExactNumber(
         PortableDefinitionDocument document,
         string pointer,
@@ -350,6 +432,199 @@ public sealed class SemanticIrCompiler
     {
         Add(diagnostics, "GENV2309", "Unsupported exact-number kind.", document, pointer);
         return null;
+    }
+
+    private static void ValidateExactNumberProperties(
+        PortableDefinitionDocument document,
+        JsonElement value,
+        string? kind,
+        string pointer,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        var allowed = kind switch
+        {
+            "integer" => new[] { "kind", "value" },
+            "decimal" => new[] { "kind", "coefficient", "scale" },
+            "rational" => new[] { "kind", "numerator", "denominator" },
+            "approximate" => new[] { "kind", "value", "precision", "absoluteError", "relativeError" },
+            _ => Array.Empty<string>(),
+        };
+        ValidateObjectProperties(document, value, allowed, pointer, "exact number", "GENV2313", diagnostics);
+    }
+
+    private static IReadOnlyList<SemanticTransform> ParseTransforms(
+        PortableDefinitionDocument document,
+        JsonElement root,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (!root.TryGetProperty("transforms", out var transforms)) return Array.Empty<SemanticTransform>();
+        if (transforms.ValueKind != JsonValueKind.Array)
+        {
+            Add(diagnostics, "GENV2311", "'transforms' must be an array.", document, "/transforms");
+            return Array.Empty<SemanticTransform>();
+        }
+
+        var result = new List<SemanticTransform>();
+        var index = 0;
+        foreach (var item in transforms.EnumerateArray())
+        {
+            var pointer = $"/transforms/{index++}";
+            var transform = ParseTransform(document, item, pointer, diagnostics);
+            if (transform is not null) result.Add(transform);
+        }
+
+        return result;
+    }
+
+    private static SemanticTransform? ParseTransform(
+        PortableDefinitionDocument document,
+        JsonElement item,
+        string pointer,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (item.ValueKind != JsonValueKind.Object)
+        {
+            Add(diagnostics, "GENV2311", "A transform must be an object.", document, pointer);
+            return null;
+        }
+
+        var name = RequiredString(document, item, "name", pointer, diagnostics);
+        var target = RequiredString(document, item, "target", pointer, diagnostics);
+        var kindText = RequiredString(document, item, "kind", pointer, diagnostics);
+        if (name is null || target is null || kindText is null) return null;
+        var kind = kindText switch
+        {
+            "scale" => SemanticTransformKind.Fixed,
+            "affine" => SemanticTransformKind.Affine,
+            "external" => SemanticTransformKind.External,
+            _ => (SemanticTransformKind?)null,
+        };
+        if (kind is null)
+        {
+            Add(diagnostics, "GENV2311", $"Unsupported transform kind '{kindText}'.", document, $"{pointer}/kind");
+            return null;
+        }
+
+
+        var allowed = kind == SemanticTransformKind.External
+            ? new[] { "name", "target", "kind", "capability", "direction", "exactness", "contextRequired", "inverse", "composition", "domain", "range" }
+            : kind == SemanticTransformKind.Affine
+                ? new[] { "name", "target", "kind", "scale", "offset", "direction", "exactness", "overflow", "rounding", "inverse", "composition", "domain", "range" }
+                : new[] { "name", "target", "kind", "scale", "direction", "exactness", "overflow", "rounding", "inverse", "composition", "domain", "range" };
+        ValidateObjectProperties(document, item, allowed, pointer, "transform", "GENV2311", diagnostics);
+        var direction = RequiredString(document, item, "direction", pointer, diagnostics);
+        var exactness = RequiredString(document, item, "exactness", pointer, diagnostics);
+        var inverse = RequiredString(document, item, "inverse", pointer, diagnostics);
+        var composition = RequiredString(document, item, "composition", pointer, diagnostics);
+        var overflow = kind == SemanticTransformKind.External ? "checked" : RequiredString(document, item, "overflow", pointer, diagnostics);
+        var rounding = kind == SemanticTransformKind.External ? "none" : RequiredString(document, item, "rounding", pointer, diagnostics);
+        if (direction is null || exactness is null || inverse is null || composition is null || overflow is null || rounding is null) return null;
+        ValidateTransformVocabulary(document, pointer, direction, exactness, overflow, rounding, inverse, composition, diagnostics);
+
+        return new SemanticTransform(
+            name, target, kind.Value,
+            kind is SemanticTransformKind.Fixed or SemanticTransformKind.Affine ? ParseRequiredExactNumber(document, item, "scale", pointer, diagnostics) : null,
+            kind == SemanticTransformKind.Affine ? ParseRequiredExactNumber(document, item, "offset", pointer, diagnostics) : null,
+            kind == SemanticTransformKind.External ? RequiredString(document, item, "capability", pointer, diagnostics) : null,
+            direction, exactness, overflow, rounding, GetBoolean(item, "contextRequired"), inverse, composition,
+            ParseInterval(document, item, "domain", pointer, diagnostics), ParseInterval(document, item, "range", pointer, diagnostics),
+            document.Locations.Find(pointer));
+    }
+
+    private static void ValidateTransformVocabulary(
+        PortableDefinitionDocument document,
+        string pointer,
+        string direction,
+        string exactness,
+        string overflow,
+        string rounding,
+        string inverse,
+        string composition,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        ValidateChoice(document, pointer, "direction", direction, new[] { "sourceToTarget", "targetToSource", "bidirectional" }, diagnostics);
+        ValidateChoice(document, pointer, "exactness", exactness, new[] { "exact", "approximate", "contextual" }, diagnostics);
+        ValidateChoice(document, pointer, "overflow", overflow, new[] { "checked", "saturating", "backendDefault" }, diagnostics);
+        ValidateChoice(document, pointer, "rounding", rounding, new[] { "none", "toEven", "awayFromZero", "towardZero", "floor", "ceiling" }, diagnostics);
+        ValidateChoice(document, pointer, "inverse", inverse, new[] { "forbidden", "allowed", "required" }, diagnostics);
+        ValidateChoice(document, pointer, "composition", composition, new[] { "forbidden", "allowed" }, diagnostics);
+    }
+
+    private static void ValidateChoice(
+        PortableDefinitionDocument document,
+        string pointer,
+        string name,
+        string value,
+        IReadOnlyList<string> allowed,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (!allowed.Contains(value, StringComparer.Ordinal)) Add(diagnostics, "GENV2311", $"Unsupported transform {name} '{value}'.", document, $"{pointer}/{name}");
+    }
+
+    private static void ValidateObjectProperties(
+        PortableDefinitionDocument document,
+        JsonElement value,
+        IReadOnlyCollection<string> allowed,
+        string pointer,
+        string subject,
+        string diagnosticId,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        foreach (var property in value.EnumerateObject())
+        {
+            if (!allowed.Contains(property.Name, StringComparer.Ordinal)) Add(diagnostics, diagnosticId, $"Unknown {subject} property '{property.Name}'.", document, $"{pointer}/{EscapePointer(property.Name)}");
+        }
+    }
+
+    private static SemanticExactNumber? ParseRequiredExactNumber(
+        PortableDefinitionDocument document,
+        JsonElement owner,
+        string name,
+        string pointer,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (!owner.TryGetProperty(name, out var value))
+        {
+            Add(diagnostics, "GENV2311", $"Transform requires '{name}'.", document, $"{pointer}/{name}");
+            return null;
+        }
+
+        return ParseExactNumber(document, value, $"{pointer}/{name}", diagnostics);
+    }
+
+    private static SemanticNumericInterval? ParseInterval(
+        PortableDefinitionDocument document,
+        JsonElement owner,
+        string name,
+        string pointer,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (!owner.TryGetProperty(name, out var interval)) return null;
+        var intervalPointer = $"{pointer}/{name}";
+        if (interval.ValueKind != JsonValueKind.Object)
+        {
+            Add(diagnostics, "GENV2312", $"Transform {name} must be an interval object.", document, intervalPointer);
+            return null;
+        }
+
+        var minimum = interval.TryGetProperty("minimum", out var minimumValue)
+            ? ParseExactNumber(document, minimumValue, $"{intervalPointer}/minimum", diagnostics)
+            : null;
+        var maximum = interval.TryGetProperty("maximum", out var maximumValue)
+            ? ParseExactNumber(document, maximumValue, $"{intervalPointer}/maximum", diagnostics)
+            : null;
+        if (minimum is null && maximum is null)
+        {
+            Add(diagnostics, "GENV2312", $"Transform {name} requires a minimum or maximum.", document, intervalPointer);
+            return null;
+        }
+
+        return new SemanticNumericInterval(
+            minimum,
+            maximum,
+            !interval.TryGetProperty("minimumInclusive", out var minInclusive) || minInclusive.ValueKind == JsonValueKind.True,
+            !interval.TryGetProperty("maximumInclusive", out var maxInclusive) || maxInclusive.ValueKind == JsonValueKind.True,
+            document.Locations.Find(intervalPointer));
     }
 
     private static IReadOnlyList<SemanticCompositePart> ParseParts(
@@ -511,6 +786,123 @@ public sealed class SemanticIrCompiler
         }
     }
 
+    private static void ValidateTransforms(
+        PortableDefinitionDocument document,
+        IReadOnlyList<SemanticTransform> transforms,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        foreach (var group in transforms.GroupBy(static item => item.Name, StringComparer.Ordinal).Where(static item => item.Count() > 1))
+        {
+            var ordered = group.ToArray();
+            diagnostics.Add(new GenerationDiagnostic(
+                "GENV2314",
+                GenerationDiagnosticSeverity.Error,
+                $"Transform name '{group.Key}' is declared more than once.",
+                ordered[0].Source,
+                ordered.Skip(1).Select(static item => item.Source).ToArray()));
+        }
+
+        foreach (var transform in transforms)
+        {
+            var pointer = transform.Source.Pointer;
+            var capability = transform.Kind switch
+            {
+                SemanticTransformKind.Fixed => "transforms.fixed",
+                SemanticTransformKind.Affine => "transforms.affine",
+                SemanticTransformKind.External => "transforms.external",
+                _ => throw new ArgumentOutOfRangeException(nameof(transforms)),
+            };
+            if (!document.Capabilities.IsEnabled(capability))
+            {
+                Add(diagnostics, "GENV2315", $"Transform '{transform.Name}' requires capability override '{capability}: true'.", document, pointer);
+            }
+
+            if (transform.Kind is SemanticTransformKind.Fixed or SemanticTransformKind.Affine)
+            {
+                if (transform.Scale is null || IsExactZero(transform.Scale))
+                {
+                    Add(diagnostics, "GENV2316", $"Transform '{transform.Name}' requires a nonzero scale.", document, $"{pointer}/scale");
+                }
+
+                if (string.Equals(transform.Exactness, "exact", StringComparison.Ordinal)
+                    && new[] { transform.Scale, transform.Offset }.Where(static item => item is not null).Any(static item => item!.Kind == SemanticExactNumberKind.Approximate))
+                {
+                    Add(diagnostics, "GENV2316", $"Exact transform '{transform.Name}' cannot use approximate coefficients.", document, pointer);
+                }
+            }
+
+            if (transform.Kind == SemanticTransformKind.External
+                && (!transform.ContextRequired || !string.Equals(transform.Exactness, "contextual", StringComparison.Ordinal)))
+            {
+                Add(diagnostics, "GENV2316", $"External transform '{transform.Name}' must be contextual and context-required.", document, pointer);
+            }
+
+            if (string.Equals(transform.Direction, "bidirectional", StringComparison.Ordinal)
+                && string.Equals(transform.Inverse, "forbidden", StringComparison.Ordinal))
+            {
+                Add(diagnostics, "GENV2316", $"Bidirectional transform '{transform.Name}' cannot forbid its inverse.", document, $"{pointer}/inverse");
+            }
+
+            ValidateInterval(document, transform.Domain, $"{pointer}/domain", diagnostics);
+            ValidateInterval(document, transform.Range, $"{pointer}/range", diagnostics);
+        }
+    }
+
+    private static void ValidateInterval(
+        PortableDefinitionDocument document,
+        SemanticNumericInterval? interval,
+        string pointer,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (interval?.Minimum is null || interval.Maximum is null) return;
+        if (!TryCompareExact(interval.Minimum, interval.Maximum, out var comparison))
+        {
+            Add(diagnostics, "GENV2312", "Approximate interval endpoints cannot establish a deterministic ordering.", document, pointer);
+            return;
+        }
+
+        if (comparison > 0 || (comparison == 0 && (!interval.MinimumInclusive || !interval.MaximumInclusive)))
+        {
+            Add(diagnostics, "GENV2312", "Numeric interval is empty or has its minimum above its maximum.", document, pointer);
+        }
+    }
+
+    private static bool IsExactZero(SemanticExactNumber number) =>
+        TryToRational(number, out var numerator, out _) && numerator.IsZero;
+
+    private static bool TryCompareExact(SemanticExactNumber left, SemanticExactNumber right, out int comparison)
+    {
+        if (TryToRational(left, out var leftNumerator, out var leftDenominator)
+            && TryToRational(right, out var rightNumerator, out var rightDenominator))
+        {
+            comparison = (leftNumerator * rightDenominator).CompareTo(rightNumerator * leftDenominator);
+            return true;
+        }
+
+        comparison = 0;
+        return false;
+    }
+
+    private static bool TryToRational(SemanticExactNumber number, out BigInteger numerator, out BigInteger denominator)
+    {
+        denominator = BigInteger.One;
+        switch (number.Kind)
+        {
+            case SemanticExactNumberKind.Integer:
+                return BigInteger.TryParse(number.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out numerator);
+            case SemanticExactNumberKind.Decimal:
+                if (!BigInteger.TryParse(number.Coefficient, NumberStyles.Integer, CultureInfo.InvariantCulture, out numerator) || number.Scale is null) return false;
+                denominator = BigInteger.Pow(10, number.Scale.Value);
+                return true;
+            case SemanticExactNumberKind.Rational:
+                return BigInteger.TryParse(number.Numerator, NumberStyles.Integer, CultureInfo.InvariantCulture, out numerator)
+                    && BigInteger.TryParse(number.Denominator, NumberStyles.None, CultureInfo.InvariantCulture, out denominator);
+            default:
+                numerator = BigInteger.Zero;
+                return false;
+        }
+    }
+
     private static void ValidateNormalization(
         PortableDefinitionDocument document,
         SemanticTypeReference? storage,
@@ -576,8 +968,44 @@ public sealed class SemanticIrCompiler
                     diagnostics.Add(new GenerationDiagnostic("GENV2310", GenerationDiagnosticSeverity.Error, $"Generated type reference '{type.DefinitionId}' does not resolve to a definition in this compilation.", definition.Locations.Find(pointer)));
                 }
             }
+
+            foreach (var transform in definition.Transforms)
+            {
+                if (!ids.Contains(transform.TargetDefinitionId))
+                {
+                    diagnostics.Add(new GenerationDiagnostic(
+                        "GENV2317",
+                        GenerationDiagnosticSeverity.Error,
+                        $"Transform target '{transform.TargetDefinitionId}' does not resolve to a definition in this compilation.",
+                        definition.Locations.Find($"{transform.Source.Pointer}/target")));
+                    continue;
+                }
+
+                var target = materialized.Single(item => string.Equals(item.Id, transform.TargetDefinitionId, StringComparison.Ordinal));
+                if (target.Family != PortableDefinitionFamily.Atomic || !IsNumeric(target.Storage) || !IsNumeric(definition.Storage))
+                {
+                    diagnostics.Add(new GenerationDiagnostic(
+                        "GENV2318",
+                        GenerationDiagnosticSeverity.Error,
+                        $"Transform '{transform.Name}' requires numeric atomic source and target definitions.",
+                        transform.Source,
+                        new[] { target.Locations.Find("/storage") }));
+                }
+            }
         }
     }
+
+    private static bool IsNumeric(SemanticTypeReference? type) => type?.Primitive is SemanticPrimitiveKind.Int8
+        or SemanticPrimitiveKind.Int16
+        or SemanticPrimitiveKind.Int32
+        or SemanticPrimitiveKind.Int64
+        or SemanticPrimitiveKind.UInt8
+        or SemanticPrimitiveKind.UInt16
+        or SemanticPrimitiveKind.UInt32
+        or SemanticPrimitiveKind.UInt64
+        or SemanticPrimitiveKind.Decimal
+        or SemanticPrimitiveKind.BigInteger
+        or SemanticPrimitiveKind.Rational;
 
     private static SemanticParsingPolicy ParseParsing(JsonElement root)
     {

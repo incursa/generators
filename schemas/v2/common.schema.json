@@ -83,14 +83,70 @@
         { "type": "object", "additionalProperties": false, "required": ["kind", "value"], "properties": { "kind": { "const": "integer" }, "value": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" } } },
         { "type": "object", "additionalProperties": false, "required": ["kind", "coefficient", "scale"], "properties": { "kind": { "const": "decimal" }, "coefficient": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" }, "scale": { "type": "integer", "minimum": 0 } } },
         { "type": "object", "additionalProperties": false, "required": ["kind", "numerator", "denominator"], "properties": { "kind": { "const": "rational" }, "numerator": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" }, "denominator": { "type": "string", "pattern": "^[1-9][0-9]*$" } } },
-        { "type": "object", "additionalProperties": false, "required": ["kind", "value", "precision"], "properties": { "kind": { "const": "approximate" }, "value": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$" }, "precision": { "type": "integer", "minimum": 1 }, "absoluteError": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$" } } }
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "value", "precision"],
+          "properties": {
+            "kind": { "const": "approximate" },
+            "value": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?([eE][+-]?(0|[1-9][0-9]*))?$" },
+            "precision": { "type": "integer", "minimum": 1 },
+            "absoluteError": { "type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?([eE][+-]?(0|[1-9][0-9]*))?$" },
+            "relativeError": { "type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?([eE][+-]?(0|[1-9][0-9]*))?$" }
+          },
+          "oneOf": [
+            { "required": ["absoluteError"], "not": { "required": ["relativeError"] } },
+            { "required": ["relativeError"], "not": { "required": ["absoluteError"] } }
+          ]
+        }
       ]
+    },
+    "numericInterval": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "minimum": { "$ref": "#/$defs/exactNumber" },
+        "maximum": { "$ref": "#/$defs/exactNumber" },
+        "minimumInclusive": { "type": "boolean", "default": true },
+        "maximumInclusive": { "type": "boolean", "default": true }
+      },
+      "anyOf": [{ "required": ["minimum"] }, { "required": ["maximum"] }]
     },
     "transform": {
       "oneOf": [
-        { "type": "object", "additionalProperties": false, "required": ["kind", "scale"], "properties": { "kind": { "const": "scale" }, "scale": { "$ref": "#/$defs/exactNumber" }, "direction": { "enum": ["sourceToTarget", "bidirectional"] }, "overflow": { "enum": ["checked", "saturating", "backendDefault"] }, "rounding": { "enum": ["none", "toEven", "awayFromZero", "towardZero", "floor", "ceiling"] } } },
-        { "type": "object", "additionalProperties": false, "required": ["kind", "scale", "offset"], "properties": { "kind": { "const": "affine" }, "scale": { "$ref": "#/$defs/exactNumber" }, "offset": { "$ref": "#/$defs/exactNumber" }, "direction": { "enum": ["sourceToTarget", "bidirectional"] }, "overflow": { "enum": ["checked", "saturating", "backendDefault"] }, "rounding": { "enum": ["none", "toEven", "awayFromZero", "towardZero", "floor", "ceiling"] } } },
-        { "type": "object", "additionalProperties": false, "required": ["kind", "capability"], "properties": { "kind": { "const": "external" }, "capability": { "$ref": "#/$defs/identifier" }, "contextRequired": { "type": "boolean" } } }
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["name", "target", "kind", "scale", "direction", "exactness", "overflow", "rounding", "inverse", "composition"],
+          "properties": {
+            "name": { "$ref": "#/$defs/identifier" }, "target": { "$ref": "#/$defs/identifier" }, "kind": { "const": "scale" },
+            "scale": { "$ref": "#/$defs/exactNumber" }, "direction": { "enum": ["sourceToTarget", "targetToSource", "bidirectional"] },
+            "exactness": { "enum": ["exact", "approximate"] }, "overflow": { "enum": ["checked", "saturating", "backendDefault"] },
+            "rounding": { "enum": ["none", "toEven", "awayFromZero", "towardZero", "floor", "ceiling"] },
+            "inverse": { "enum": ["forbidden", "allowed", "required"] }, "composition": { "enum": ["forbidden", "allowed"] },
+            "domain": { "$ref": "#/$defs/numericInterval" }, "range": { "$ref": "#/$defs/numericInterval" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["name", "target", "kind", "scale", "offset", "direction", "exactness", "overflow", "rounding", "inverse", "composition"],
+          "properties": {
+            "name": { "$ref": "#/$defs/identifier" }, "target": { "$ref": "#/$defs/identifier" }, "kind": { "const": "affine" },
+            "scale": { "$ref": "#/$defs/exactNumber" }, "offset": { "$ref": "#/$defs/exactNumber" },
+            "direction": { "enum": ["sourceToTarget", "targetToSource", "bidirectional"] }, "exactness": { "enum": ["exact", "approximate"] },
+            "overflow": { "enum": ["checked", "saturating", "backendDefault"] }, "rounding": { "enum": ["none", "toEven", "awayFromZero", "towardZero", "floor", "ceiling"] },
+            "inverse": { "enum": ["forbidden", "allowed", "required"] }, "composition": { "enum": ["forbidden", "allowed"] },
+            "domain": { "$ref": "#/$defs/numericInterval" }, "range": { "$ref": "#/$defs/numericInterval" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["name", "target", "kind", "capability", "direction", "exactness", "contextRequired", "inverse", "composition"],
+          "properties": {
+            "name": { "$ref": "#/$defs/identifier" }, "target": { "$ref": "#/$defs/identifier" }, "kind": { "const": "external" },
+            "capability": { "$ref": "#/$defs/identifier" }, "direction": { "enum": ["sourceToTarget", "targetToSource", "bidirectional"] },
+            "exactness": { "const": "contextual" }, "contextRequired": { "const": true },
+            "inverse": { "enum": ["forbidden", "allowed", "required"] }, "composition": { "enum": ["forbidden", "allowed"] },
+            "domain": { "$ref": "#/$defs/numericInterval" }, "range": { "$ref": "#/$defs/numericInterval" }
+          }
+        }
       ]
     }
   }

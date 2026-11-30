@@ -35,6 +35,7 @@ public sealed class SemanticIrCompilerTests
         model.CanonicalRepresentation.ShouldNotContain("namespace");
         model.CanonicalRepresentation.ShouldContain("authorityIdentities");
         model.CanonicalRepresentation.ShouldContain("\"numeric.overflow\":\"checked\"");
+        model.CanonicalRepresentation.ShouldNotContain("\"transforms\"");
     }
 
     [Fact]
