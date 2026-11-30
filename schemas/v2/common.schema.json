@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.incursa.com/generator/v2/common.schema.json",
+  "title": "Incursa Generator v2 common semantic definitions",
+  "$defs": {
+    "schemaVersion": { "const": "2.0" },
+    "identifier": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9._-]*$", "maxLength": 256 },
+    "canonicalIdentity": { "type": "string", "minLength": 1, "maxLength": 2048 },
+    "authorityIdentity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["authority", "scheme", "value"],
+      "properties": {
+        "authority": { "$ref": "#/$defs/identifier" },
+        "scheme": { "$ref": "#/$defs/identifier" },
+        "value": { "$ref": "#/$defs/canonicalIdentity" },
+        "instance": { "type": "string", "minLength": 1 }
+      }
+    },
+    "sourceReference": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sourceId"],
+      "properties": {
+        "sourceId": { "$ref": "#/$defs/identifier" },
+        "recordId": { "type": "string", "minLength": 1 },
+        "edition": { "type": "string", "minLength": 1 },
+        "pointer": { "type": "string" }
+      }
+    },
+    "semanticType": {
+      "oneOf": [
+        { "enum": ["string", "boolean", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "guid", "date", "time", "dateTime", "duration", "decimal", "bigInteger", "rational"] },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["definition"],
+          "properties": { "definition": { "$ref": "#/$defs/identifier" }, "nullable": { "type": "boolean", "default": false } }
+        }
+      ]
+    },
+    "exactNumber": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["kind", "value"], "properties": { "kind": { "const": "integer" }, "value": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "coefficient", "scale"], "properties": { "kind": { "const": "decimal" }, "coefficient": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" }, "scale": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "numerator", "denominator"], "properties": { "kind": { "const": "rational" }, "numerator": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" }, "denominator": { "type": "string", "pattern": "^[1-9][0-9]*$" } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "value", "precision"], "properties": { "kind": { "const": "approximate" }, "value": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$" }, "precision": { "type": "integer", "minimum": 1 }, "absoluteError": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$" } } }
+      ]
+    },
+    "transform": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["kind", "scale"], "properties": { "kind": { "const": "scale" }, "scale": { "$ref": "#/$defs/exactNumber" }, "direction": { "enum": ["sourceToTarget", "bidirectional"] }, "overflow": { "enum": ["checked", "saturating", "backendDefault"] }, "rounding": { "enum": ["none", "toEven", "awayFromZero", "towardZero", "floor", "ceiling"] } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "scale", "offset"], "properties": { "kind": { "const": "affine" }, "scale": { "$ref": "#/$defs/exactNumber" }, "offset": { "$ref": "#/$defs/exactNumber" }, "direction": { "enum": ["sourceToTarget", "bidirectional"] }, "overflow": { "enum": ["checked", "saturating", "backendDefault"] }, "rounding": { "enum": ["none", "toEven", "awayFromZero", "towardZero", "floor", "ceiling"] } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "capability"], "properties": { "kind": { "const": "external" }, "capability": { "$ref": "#/$defs/identifier" }, "contextRequired": { "type": "boolean" } } }
+      ]
+    }
+  }
+}

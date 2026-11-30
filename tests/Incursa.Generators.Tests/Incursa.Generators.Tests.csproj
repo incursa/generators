@@ -6,11 +6,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="JsonSchema.Net" Version="9.7.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
   </ItemGroup>
   <ItemGroup>
     <None Include="TablerIcon.enum.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="GeneratedCurrencyCode.enum.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\schemas\v2\**\*" Link="SchemaV2\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\examples\v2\*.json" Link="SchemaV2\Examples\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Incursa.Generators\Incursa.Generators.csproj" />

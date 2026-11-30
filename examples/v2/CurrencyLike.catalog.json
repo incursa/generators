@@ -1,0 +1,12 @@
+{
+  "$schema": "../../schemas/v2/catalog.schema.json",
+  "schemaVersion": "2.0",
+  "family": "catalog",
+  "id": "example.currency-like",
+  "defaultBehavior": "invalid",
+  "metadata": { "minorUnit": { "type": "int32", "required": true } },
+  "values": {
+    "USD": { "identity": "USD", "properties": { "minorUnit": 2 }, "authorityIdentities": [{ "authority": "example", "scheme": "alpha", "value": "USD" }] },
+    "Credits": { "identity": "example:CREDITS", "properties": { "minorUnit": 2 } }
+  }
+}

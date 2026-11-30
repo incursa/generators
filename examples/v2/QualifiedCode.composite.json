@@ -1,0 +1,8 @@
+{
+  "$schema": "../../schemas/v2/composite.schema.json",
+  "schemaVersion": "2.0",
+  "family": "composite",
+  "id": "example.qualified-code",
+  "parts": [{ "name": "authority", "type": "string" }, { "name": "code", "type": "string" }],
+  "encoding": { "kind": "delimited", "delimiter": ":", "escape": "percent", "version": "1" }
+}
