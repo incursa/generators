@@ -11,3 +11,4 @@ BG003 | IncursaGenerators | Warning | Duplicate generated hint name
 BG004 | IncursaGenerators | Error | Definition validation failure
 BG005 | IncursaGenerators | Error | Missing required property
 BG006 | IncursaGenerators | Warning | Definition validation warning
+BG007 | IncursaGenerators | Error | Invalid generator option

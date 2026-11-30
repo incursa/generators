@@ -17,6 +17,7 @@
 
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SourceItemType" />
     <CompilerVisibleProperty Include="GeneratedCodeLicenseHeader" />
+    <CompilerVisibleProperty Include="IncursaGenerateValueConverters" />
     <CompilerVisibleProperty Include="ProjectDir" />
   </ItemGroup>
 

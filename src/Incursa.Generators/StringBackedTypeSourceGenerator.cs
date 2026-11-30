@@ -30,28 +30,27 @@ public sealed class StringBackedTypeSourceGenerator : IIncrementalGenerator
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        // Get license header from MSBuild property
-        var licenseHeaderProvider = context.AnalyzerConfigOptionsProvider
-            .Select(static (provider, _) =>
-            {
-                provider.GlobalOptions.TryGetValue("build_property.GeneratedCodeLicenseHeader", out var header);
-                return header ?? string.Empty;
-            });
+        var optionsProvider = context.AnalyzerConfigOptionsProvider
+            .Select(static (provider, _) => GeneratorOptions.From(provider));
 
         var candidateFiles = context.AdditionalTextsProvider
             .Where(static text => IsCandidateFile(text.Path))
             .Select(static (text, cancellationToken) => new InputFile(text.Path, text.GetText(cancellationToken)?.ToString()))
             .Where(static input => !string.IsNullOrWhiteSpace(input.Content));
 
-        // Combine files with license header
-        var filesWithLicense = candidateFiles.Combine(licenseHeaderProvider);
+        var filesWithOptions = candidateFiles.Combine(optionsProvider);
 
-        context.RegisterSourceOutput(filesWithLicense, static (productionContext, input) =>
+        context.RegisterSourceOutput(filesWithOptions, static (productionContext, input) =>
         {
-            var (file, licenseHeader) = input;
+            var (file, options) = input;
+            if (!options.IsValid)
+            {
+                return;
+            }
+
             try
             {
-                var generated = Generate(file.Path, file.Content!, licenseHeader, productionContext.CancellationToken);
+                var generated = Generate(file.Path, file.Content!, options, productionContext.CancellationToken);
                 if (generated == null || !generated.Any())
                 {
                     GeneratorDiagnostics.ReportSkipped(productionContext, 
@@ -87,7 +86,7 @@ public sealed class StringBackedTypeSourceGenerator : IIncrementalGenerator
     /// </summary>
     public IEnumerable<(string fileName, string source)>? GenerateFromFiles(string filePath, string fileContent, CancellationToken cancellationToken = default)
     {
-        return Generate(filePath, fileContent, string.Empty, cancellationToken);
+        return Generate(filePath, fileContent, default, cancellationToken);
     }
 
     private static bool IsCandidateFile(string path)
@@ -103,14 +102,14 @@ public sealed class StringBackedTypeSourceGenerator : IIncrementalGenerator
         return false;
     }
 
-    private static IEnumerable<(string fileName, string source)>? Generate(string filePath, string fileContent, string licenseHeader, CancellationToken cancellationToken)
+    private static IEnumerable<(string fileName, string source)>? Generate(string filePath, string fileContent, GeneratorOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return GenerateFromJson(fileContent, filePath, licenseHeader, cancellationToken);
+        return GenerateFromJson(fileContent, filePath, options, cancellationToken);
     }
 
-    private static IEnumerable<(string fileName, string source)>? GenerateFromJson(string fileContent, string? filePath, string licenseHeader, CancellationToken cancellationToken)
+    private static IEnumerable<(string fileName, string source)>? GenerateFromJson(string fileContent, string? filePath, GeneratorOptions options, CancellationToken cancellationToken)
     {
         try
         {
@@ -192,7 +191,7 @@ public sealed class StringBackedTypeSourceGenerator : IIncrementalGenerator
                 regexConst,
                 additionalProperties,
                 filePath,
-                licenseHeader
+                options.LicenseHeader
             );
 
             var generatedCode = StringBackedTypeGenerator.Generate(genParams, null);
@@ -205,8 +204,8 @@ public sealed class StringBackedTypeSourceGenerator : IIncrementalGenerator
             var fileName = CSharpEmission.GeneratedFileName($"{namespaceName!}.{name!}.{Path.GetFileName(filePath)}.g.cs");
             var results = new List<(string fileName, string source)> { (fileName, generatedCode!) };
 
-            // Generate ValueConverter if path is configured
-            if (ValueConverterConfig.IsEnabled)
+            // Generate ValueConverter only when the compilation explicitly opts in.
+            if (options.GenerateValueConverters)
             {
                 var converterCode = StringBackedTypeGenerator.GenerateValueConverter(genParams, null);
                 if (!string.IsNullOrEmpty(converterCode))

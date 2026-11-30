@@ -7,6 +7,7 @@
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     <CompilerGeneratedFilesOutputPath>obj/Generated</CompilerGeneratedFilesOutputPath>
     <GeneratorPackageVersion Condition="'$(GeneratorPackageVersion)' == ''">0.0.0-local</GeneratorPackageVersion>
+    <IncursaGenerateValueConverters>false</IncursaGenerateValueConverters>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Incursa.Generators"

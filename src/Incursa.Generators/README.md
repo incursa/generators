@@ -49,6 +49,16 @@ Optional custom header for generated code:
 </PropertyGroup>
 ```
 
+Entity Framework Core `ValueConverter` source is disabled by default. Projects that reference Entity Framework Core may opt in explicitly:
+
+```xml
+<PropertyGroup>
+  <IncursaGenerateValueConverters>true</IncursaGenerateValueConverters>
+</PropertyGroup>
+```
+
+The option accepts only `true` or `false` (case-insensitive). Any other non-empty value reports `BG007` and suppresses affected output. The option is an immutable input to each Roslyn compilation; generator behavior cannot be changed through process-global state.
+
 ## Generated Type Characteristics
 
 - Strongly typed and partial
@@ -76,6 +86,7 @@ The complete capability and omission policy is documented in [the Generator v2 c
 
 - Repository docs and schema references: <https://github.com/incursa/generators/tree/main/docs>
 - Catalog-backed string enums: <https://github.com/incursa/generators/blob/main/docs/string-backed-enum-catalogs.md>
+- Immutable generator options: <https://github.com/incursa/generators/blob/main/docs/architecture/generator-options.md>
 - Sample inputs: <https://github.com/incursa/generators/tree/main/examples>
 
 ## Support

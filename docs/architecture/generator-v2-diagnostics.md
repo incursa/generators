@@ -16,6 +16,7 @@ These descriptors are tracked in `AnalyzerReleases.Unshipped.md` until their fir
 | `BG004` | Error | A legacy definition failed semantic validation. |
 | `BG005` | Error | A required legacy property is missing. |
 | `BG006` | Warning | A legacy definition has a discouraged configuration. |
+| `BG007` | Error | A compiler-visible generator option has an unsupported value. |
 
 ## Engine and frontend rules
 

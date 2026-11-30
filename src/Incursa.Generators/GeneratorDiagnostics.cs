@@ -63,6 +63,15 @@ internal static class GeneratorDiagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkUri);
 
+    private static readonly DiagnosticDescriptor InvalidOptionDescriptor = new(
+        id: "BG007",
+        title: "Invalid generator option",
+        messageFormat: "Generator option '{0}' has unsupported value '{1}'. Expected 'true' or 'false'.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkUri);
+
     public static void ReportError(SourceProductionContext context, string message, Exception? exception = null, string? filePath = null)
     {
         var messageBuilder = new StringBuilder();
@@ -130,6 +139,18 @@ internal static class GeneratorDiagnostics
     public static void ReportMissingRequiredProperty(SourceProductionContext context, string propertyName, string filePath)
     {
         context.ReportDiagnostic(Diagnostic.Create(MissingRequiredPropertyDescriptor, CreateFileLocation(filePath), propertyName, filePath));
+    }
+
+    public static void ReportInvalidOption(SourceProductionContext context, GeneratorOptions options)
+    {
+        if (!options.IsValid)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                InvalidOptionDescriptor,
+                Location.None,
+                options.InvalidOptionName,
+                options.InvalidOptionValue));
+        }
     }
 
     private static Location CreateFileLocation(string? filePath) => string.IsNullOrWhiteSpace(filePath)

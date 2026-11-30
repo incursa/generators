@@ -34,24 +34,25 @@ public sealed class StringBackedEnumTypeSourceGenerator : IIncrementalGenerator
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var licenseHeaderProvider = context.AnalyzerConfigOptionsProvider
-            .Select(static (provider, _) =>
-            {
-                provider.GlobalOptions.TryGetValue("build_property.GeneratedCodeLicenseHeader", out var header);
-                return header ?? string.Empty;
-            });
+        var optionsProvider = context.AnalyzerConfigOptionsProvider
+            .Select(static (provider, _) => GeneratorOptions.From(provider));
 
         var candidateFiles = context.AdditionalTextsProvider
             .Where(static text => IsCandidateFile(text.Path))
             .Select(static (text, cancellationToken) => new InputFile(text.Path, text.GetText(cancellationToken)?.ToString()))
             .Where(static input => !string.IsNullOrWhiteSpace(input.Content));
 
-        context.RegisterSourceOutput(candidateFiles.Combine(licenseHeaderProvider), static (productionContext, input) =>
+        context.RegisterSourceOutput(candidateFiles.Combine(optionsProvider), static (productionContext, input) =>
         {
-            var (file, licenseHeader) = input;
+            var (file, options) = input;
+            if (!options.IsValid)
+            {
+                return;
+            }
+
             try
             {
-                var generated = Generate(file.Path, file.Content!, licenseHeader, productionContext.CancellationToken);
+                var generated = Generate(file.Path, file.Content!, options, productionContext.CancellationToken);
                 if (generated == null || !generated.Any())
                 {
                     GeneratorDiagnostics.ReportSkipped(productionContext, "No string-backed enum output was generated.", file.Path);
@@ -89,7 +90,7 @@ public sealed class StringBackedEnumTypeSourceGenerator : IIncrementalGenerator
         string filePath,
         string fileContent,
         CancellationToken cancellationToken = default) =>
-        Generate(filePath, fileContent, string.Empty, cancellationToken);
+        Generate(filePath, fileContent, default, cancellationToken);
 
     private static bool IsCandidateFile(string path)
     {
@@ -107,17 +108,17 @@ public sealed class StringBackedEnumTypeSourceGenerator : IIncrementalGenerator
     private static IEnumerable<(string fileName, string source)>? Generate(
         string filePath,
         string fileContent,
-        string licenseHeader,
+        GeneratorOptions options,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return GenerateFromJson(fileContent, filePath, licenseHeader, cancellationToken);
+        return GenerateFromJson(fileContent, filePath, options, cancellationToken);
     }
 
     private static IEnumerable<(string fileName, string source)>? GenerateFromJson(
         string fileContent,
         string sourceFilePath,
-        string licenseHeader,
+        GeneratorOptions options,
         CancellationToken cancellationToken)
     {
         try
@@ -147,7 +148,7 @@ public sealed class StringBackedEnumTypeSourceGenerator : IIncrementalGenerator
                 enumValues,
                 additionalProperties,
                 sourceFilePath,
-                licenseHeader,
+                options.LicenseHeader,
                 defaultBehavior,
                 propertyStorage,
                 comparison,
@@ -158,7 +159,7 @@ public sealed class StringBackedEnumTypeSourceGenerator : IIncrementalGenerator
             AddGeneratedSource(results, CSharpEmission.GeneratedFileName($"{namespaceName}.{name}.Data.g.cs"), StringBackedEnumTypeGenerator.GenerateDataFile(generatorParams, null));
             AddGeneratedSource(results, CSharpEmission.GeneratedFileName($"{namespaceName}.{name}.Converters.g.cs"), StringBackedEnumTypeGenerator.GenerateConvertersFile(generatorParams, null));
 
-            if (ValueConverterConfig.IsEnabled)
+            if (options.GenerateValueConverters)
             {
                 AddGeneratedSource(results, CSharpEmission.GeneratedFileName($"{namespaceName}.{name}ValueConverter.g.cs"), StringBackedEnumTypeGenerator.GenerateValueConverter(generatorParams, null));
             }
