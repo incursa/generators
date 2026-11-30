@@ -238,6 +238,13 @@ jobs:
           $version = [string]($manifest.packages | Where-Object packageId -EQ 'Incursa.Generators').version
           ./scripts/test-generator-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion $version
 
+      - name: Test optional runtime integration package consumer
+        shell: pwsh
+        run: |
+          $manifest = Get-Content ./eng/package-versions.json -Raw | ConvertFrom-Json
+          $version = [string]($manifest.packages | Where-Object packageId -EQ 'Incursa.Generators').version
+          ./scripts/test-optional-integration-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion $version
+
       - name: Upload package artifacts
         uses: actions/upload-artifact@v4
         with:

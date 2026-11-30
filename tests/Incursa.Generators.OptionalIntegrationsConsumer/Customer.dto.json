@@ -1,0 +1,12 @@
+{
+  "name": "CustomerDto",
+  "namespace": "Incursa.Generators.OptionalIntegrationsConsumer",
+  "properties": [
+    {
+      "name": "Name",
+      "type": "string",
+      "required": true,
+      "nonWhitespace": true
+    }
+  ]
+}

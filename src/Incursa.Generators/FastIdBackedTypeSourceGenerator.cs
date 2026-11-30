@@ -33,6 +33,8 @@ public sealed class FastIdBackedTypeSourceGenerator : IIncrementalGenerator
     {
         var optionsProvider = context.AnalyzerConfigOptionsProvider
             .Select(static (provider, _) => GeneratorOptions.From(provider));
+        var integrationAvailability = context.CompilationProvider
+            .Select(static (compilation, _) => RuntimeIntegrationAvailability.From(compilation));
 
         var candidateFiles = context.AdditionalTextsProvider
             .Where(static text => IsCandidateFile(text.Path))
@@ -41,17 +43,14 @@ public sealed class FastIdBackedTypeSourceGenerator : IIncrementalGenerator
 
         var filesWithOptions = candidateFiles.Combine(optionsProvider);
 
-        context.RegisterSourceOutput(filesWithOptions, static (productionContext, input) =>
+        context.RegisterSourceOutput(filesWithOptions.Combine(integrationAvailability), static (productionContext, input) =>
         {
-            var (file, options) = input;
-            if (!options.IsValid)
-            {
-                return;
-            }
+            var ((file, options), integrations) = input;
+            if (!CanGenerate(productionContext, file.Path, options, integrations)) return;
 
             try
             {
-                var generated = Generate(file.Path, file.Content!, options, productionContext.CancellationToken);
+                var generated = Generate(file.Path, file.Content!, options, integrations.EntityFramework, productionContext.CancellationToken);
                 if (generated == null || !generated.Any())
                 {
                     GeneratorDiagnostics.ReportSkipped(productionContext, $"No output generated for '{file.Path}'. Ensure required <FastIdBacked> elements or JSON fields are present.", file.Path);
@@ -77,12 +76,28 @@ public sealed class FastIdBackedTypeSourceGenerator : IIncrementalGenerator
         });
     }
 
+    private static bool CanGenerate(
+        SourceProductionContext context,
+        string filePath,
+        GeneratorOptions options,
+        RuntimeIntegrationAvailability integrations)
+    {
+        if (!options.IsValid) return false;
+        if (options.EnableFastIdIntegration) return integrations.FastId;
+        GeneratorDiagnostics.ReportIntegrationNotEnabled(
+            context,
+            "Incursa.FastId",
+            "IncursaEnableFastIdIntegration",
+            filePath);
+        return false;
+    }
+
     /// <summary>
     /// Public wrapper for CLI usage
     /// </summary>
     public IEnumerable<(string fileName, string source)>? GenerateFromFiles(string filePath, string fileContent, CancellationToken cancellationToken = default)
     {
-        return Generate(filePath, fileContent, default, cancellationToken);
+        return Generate(filePath, fileContent, default, false, cancellationToken);
     }
 
     private static bool IsCandidateFile(string path)
@@ -98,14 +113,14 @@ public sealed class FastIdBackedTypeSourceGenerator : IIncrementalGenerator
         return false;
     }
 
-    private static IEnumerable<(string fileName, string source)>? Generate(string filePath, string fileContent, GeneratorOptions options, CancellationToken cancellationToken)
+    private static IEnumerable<(string fileName, string source)>? Generate(string filePath, string fileContent, GeneratorOptions options, bool entityFrameworkAvailable, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return GenerateFromJson(fileContent, filePath, options, cancellationToken);
+        return GenerateFromJson(fileContent, filePath, options, entityFrameworkAvailable, cancellationToken);
     }
 
-    private static IEnumerable<(string fileName, string source)>? GenerateFromJson(string fileContent, string sourceFilePath, GeneratorOptions options, CancellationToken cancellationToken)
+    private static IEnumerable<(string fileName, string source)>? GenerateFromJson(string fileContent, string sourceFilePath, GeneratorOptions options, bool entityFrameworkAvailable, CancellationToken cancellationToken)
     {
         try
         {
@@ -146,7 +161,7 @@ public sealed class FastIdBackedTypeSourceGenerator : IIncrementalGenerator
             var results = new List<(string fileName, string source)> { (fileName, generatedCode!) };
 
             // Generate ValueConverter only when the compilation explicitly opts in.
-            if (options.GenerateValueConverters)
+            if (options.GenerateValueConverters && entityFrameworkAvailable)
             {
                 var converterCode = FastIdBackedTypeGenerator.GenerateValueConverter(genParams, null);
                 if (!string.IsNullOrEmpty(converterCode))

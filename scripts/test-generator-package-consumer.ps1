@@ -69,8 +69,10 @@ try {
         }
     }
 
-    if (-not $props.Contains('CompilerVisibleProperty Include="IncursaGenerateValueConverters"', [System.StringComparison]::Ordinal)) {
-        throw 'The generator package does not expose IncursaGenerateValueConverters to Roslyn.'
+    foreach ($propertyName in @('IncursaGenerateValueConverters', 'IncursaEnableFastIdIntegration', 'IncursaEnableFluentValidationIntegration')) {
+        if (-not $props.Contains("CompilerVisibleProperty Include=`"$propertyName`"", [System.StringComparison]::Ordinal)) {
+            throw "The generator package does not expose $propertyName to Roslyn."
+        }
     }
 }
 finally {
@@ -96,7 +98,7 @@ $projectPath = Join-Path $workingDirectory 'Incursa.Generators.PackageOnlyConsum
 $localPackageCache = Join-Path $workingDirectory '.packages'
 
 dotnet restore $projectPath `
-    "-p:RestoreAdditionalProjectSources=$resolvedPackageDirectory" `
+    "-p:RestoreSources=$resolvedPackageDirectory" `
     "-p:RestorePackagesPath=$localPackageCache" `
     -p:GeneratorPackageVersion=$PackageVersion
 if ($LASTEXITCODE -ne 0) {

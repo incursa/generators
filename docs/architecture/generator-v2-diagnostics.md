@@ -17,6 +17,8 @@ These descriptors are tracked in `AnalyzerReleases.Unshipped.md` until their fir
 | `BG005` | Error | A required legacy property is missing. |
 | `BG006` | Warning | A legacy definition has a discouraged configuration. |
 | `BG007` | Error | A compiler-visible generator option has an unsupported value. |
+| `BG008` | Error | A legacy definition requires an optional runtime integration that was not explicitly enabled. |
+| `BG009` | Error | An enabled runtime integration's required type is absent from the consumer compilation. |
 
 ## Engine and frontend rules
 

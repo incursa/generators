@@ -31,28 +31,26 @@ public sealed class DtoEntitySourceGenerator : IIncrementalGenerator
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        // Get license header from MSBuild property
-        var licenseHeaderProvider = context.AnalyzerConfigOptionsProvider
-            .Select(static (provider, _) =>
-            {
-                provider.GlobalOptions.TryGetValue("build_property.GeneratedCodeLicenseHeader", out var header);
-                return header ?? string.Empty;
-            });
+        var optionsProvider = context.AnalyzerConfigOptionsProvider
+            .Select(static (provider, _) => GeneratorOptions.From(provider));
+        var integrationAvailability = context.CompilationProvider
+            .Select(static (compilation, _) => RuntimeIntegrationAvailability.From(compilation));
 
         var candidateFiles = context.AdditionalTextsProvider
             .Where(static text => IsCandidateFile(text.Path))
             .Select(static (text, cancellationToken) => new InputFile(text.Path, text.GetText(cancellationToken)?.ToString()))
             .Where(static input => !string.IsNullOrWhiteSpace(input.Content));
 
-        // Combine files with license header
-        var filesWithLicense = candidateFiles.Combine(licenseHeaderProvider);
+        var filesWithOptions = candidateFiles.Combine(optionsProvider).Combine(integrationAvailability);
 
-        context.RegisterSourceOutput(filesWithLicense, static (productionContext, input) =>
+        context.RegisterSourceOutput(filesWithOptions, static (productionContext, input) =>
         {
-            var (file, licenseHeader) = input;
+            var ((file, options), integrations) = input;
+            if (!CanGenerate(productionContext, file.Path, options, integrations)) return;
+
             try
             {
-                var generated = Generate(file.Path, file.Content!, licenseHeader, productionContext.CancellationToken, productionContext);
+                var generated = Generate(file.Path, file.Content!, options.LicenseHeader ?? string.Empty, productionContext.CancellationToken, productionContext);
                 if (generated == null || !generated.Any())
                 {
                     GeneratorDiagnostics.ReportSkipped(productionContext, $"No output generated for '{file.Path}'. Ensure required DTO elements or JSON fields are present.", file.Path);
@@ -76,6 +74,22 @@ public sealed class DtoEntitySourceGenerator : IIncrementalGenerator
                 GeneratorDiagnostics.ReportError(productionContext, $"DtoEntitySourceGenerator failed for '{file.Path}'", ex, file.Path);
             }
         });
+    }
+
+    private static bool CanGenerate(
+        SourceProductionContext context,
+        string filePath,
+        GeneratorOptions options,
+        RuntimeIntegrationAvailability integrations)
+    {
+        if (!options.IsValid) return false;
+        if (options.EnableFluentValidationIntegration) return integrations.FluentValidation;
+        GeneratorDiagnostics.ReportIntegrationNotEnabled(
+            context,
+            "FluentValidation",
+            "IncursaEnableFluentValidationIntegration",
+            filePath);
+        return false;
     }
 
     /// <summary>

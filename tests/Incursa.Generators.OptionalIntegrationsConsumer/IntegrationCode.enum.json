@@ -1,0 +1,7 @@
+{
+  "name": "IntegrationCode",
+  "namespace": "Incursa.Generators.OptionalIntegrationsConsumer",
+  "values": {
+    "Alpha": { "value": "ALPHA" }
+  }
+}

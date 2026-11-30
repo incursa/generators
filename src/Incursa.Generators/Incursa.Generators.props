@@ -18,6 +18,8 @@
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SourceItemType" />
     <CompilerVisibleProperty Include="GeneratedCodeLicenseHeader" />
     <CompilerVisibleProperty Include="IncursaGenerateValueConverters" />
+    <CompilerVisibleProperty Include="IncursaEnableFastIdIntegration" />
+    <CompilerVisibleProperty Include="IncursaEnableFluentValidationIntegration" />
     <CompilerVisibleProperty Include="ProjectDir" />
   </ItemGroup>
 
