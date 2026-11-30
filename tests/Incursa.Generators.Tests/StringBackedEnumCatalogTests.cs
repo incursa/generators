@@ -520,7 +520,7 @@ public class StringBackedEnumCatalogTests
         stopwatch.Stop();
 
         emitResult.Success.ShouldBeTrue(string.Join(Environment.NewLine, emitResult.Diagnostics));
-        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(20));
+        TestContext.Current.TestOutputHelper?.WriteLine($"Legacy metadata catalog generation and compilation: {stopwatch.Elapsed.TotalMilliseconds:F1}ms (observational)");
     }
 
     private static IReadOnlyList<(string fileName, string source)> GenerateCurrencyFixture()

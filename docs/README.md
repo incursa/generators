@@ -72,6 +72,8 @@ See [Generator composition, trimming, and Native AOT](architecture/generator-com
 
 See [Package-only qualification](architecture/package-only-qualification.md) for local-feed core-family coverage, source/materialized API equivalence, optional integration closure, and package-content assertions.
 
+See [Generator v2 performance budgets](architecture/generator-v2-performance-budgets.md) for versioned catalog and adjacent-family resource limits, incremental invalidation gates, and the policy for observational timing evidence.
+
 See [Generator v2 analyzers and code fixes](guides/analyzers-and-code-fixes.md) for consumer misuse diagnostics, safe automated repairs, severity configuration, and suppression guidance.
 
 See [ReferenceData-readiness fixtures](reference-data-readiness-fixtures.md) for the synthetic cross-delivery proving slice and its explicit numeric-transform capability boundary.

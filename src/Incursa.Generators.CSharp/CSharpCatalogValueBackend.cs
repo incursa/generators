@@ -100,6 +100,8 @@ public sealed class CSharpCatalogValueBackend : SemanticIrBackend
 
 internal static class CSharpCatalogValueEmitter
 {
+    internal const int ExhaustiveMatchingMemberLimit = 25;
+
     public static bool TryEmit(
         SemanticIrDefinition definition,
         CSharpAtomicValueEmitter.LoweredName name,
@@ -481,7 +483,7 @@ internal static class CSharpCatalogValueEmitter
                 .AppendLine("        global::System.ArgumentNullException.ThrowIfNull(onUndefined);")
                 .AppendLine("        return this.IsDefined ? onDefined(this) : onUndefined();").AppendLine("    }").AppendLine();
 
-            if (d.Members.Count <= 25)
+            if (d.Members.Count <= ExhaustiveMatchingMemberLimit)
             {
                 var parameters = d.Members.Select(member => "global::System.Action case" + member.Name.Replace('-', '_')).ToArray();
                 var resultParameters = d.Members.Select(member => "global::System.Func<TResult> case" + member.Name.Replace('-', '_')).ToArray();

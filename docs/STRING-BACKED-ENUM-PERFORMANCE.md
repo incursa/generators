@@ -1,6 +1,8 @@
 # String-Backed Enum Generator Performance Improvements
 
 > The legacy performance architecture described below remains supported. Definitions that opt into `propertyStorage: "catalog"` use the same single-`int` instance representation while placing metadata in static arrays. Definitions that opt into `defaultBehavior: "invalid"` reserve index zero and assign nonzero member identities. Generated parser code is BCL-only. See [`string-backed-enum-catalogs.md`](string-backed-enum-catalogs.md) for the active contract.
+>
+> Generator v2 performance gates are now defined by a checked-in, versioned resource and incremental budget rather than fragile shared-runner wall-clock ratios. See [`generator-v2-performance-budgets.md`](architecture/generator-v2-performance-budgets.md).
 
 ## Overview
 
