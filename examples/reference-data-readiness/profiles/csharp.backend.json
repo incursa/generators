@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "2.0",
+  "backend": "csharp",
+  "profileVersion": "2.0",
+  "target": { "framework": "net10.0" },
+  "naming": { "typeCase": "pascal", "memberCase": "pascal" },
+  "representations": { "integer": "System.Int64", "exactDecimal": "System.Decimal" },
+  "numericLimits": { "maximumIntegerBits": 64, "maximumDecimalPrecision": 29, "maximumDecimalScale": 28 },
+  "capabilities": { "catalog.staticMetadata": true }
+}

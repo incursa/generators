@@ -5,36 +5,114 @@
   "IrVersion": "2.0",
   "BackendId": "csharp.portable",
   "BackendVersion": "2.0",
-  "InputHash": "73907f950d4f594531d0e7e4d387763a60d8b7589be2da3890851d147a939dce",
-  "SemanticHash": "d55e0b17da34ddaf714ca1dde6a05a9e6d2d7f622a94b913cf82bea11ea43fe4",
-  "OutputHash": "9b554f82a7f26c43f4dbf2c31f07ada932611729770146baa8edde9b2d8d6d60",
+  "InputHash": "ca220db0069b763e6ec029e11186365cf20fb7e970c862a1d3aab58d050991dd",
+  "SemanticHash": "31f3c3442d7605b6e75db7a7a5a29ba2bb482cbaf52fe4d1f6814cd13d6252a2",
+  "OutputHash": "4b3177410837b93b880e3f5d10fb40bf79aa9d5427d3939dd14a883af0e342cc",
   "SelectedScope": [
+    "AreaValue.atomic.json",
+    "BooleanFlag.atomic.json",
+    "DurationValue.atomic.json",
+    "GuidToken.atomic.json",
+    "IntegerSequence.atomic.json",
+    "LengthValue.atomic.json",
     "PortableCode.catalog.json",
     "PortablePair.composite.json",
     "PortableValue.atomic.json"
   ],
   "Inputs": [
     {
+      "Path": "AreaValue.atomic.json",
+      "ContentHash": "a769d3e97aca748036b3f604b2c95f58a9ff5116f3248860a175b39c7c4a6be0"
+    },
+    {
+      "Path": "BooleanFlag.atomic.json",
+      "ContentHash": "0a8e20b873055c4b4675eef96dda81851d8ac18ce9be3c637c314a50a4714aa6"
+    },
+    {
+      "Path": "DurationValue.atomic.json",
+      "ContentHash": "a90fdbe31ffa75506998dcc8c9d73a4ebddaad620c117b2fdd36876963e8ff7a"
+    },
+    {
+      "Path": "GuidToken.atomic.json",
+      "ContentHash": "dad3af432c5544b89e84e5420d090b8700f48007d358a8c8da262b412d05fc28"
+    },
+    {
+      "Path": "IntegerSequence.atomic.json",
+      "ContentHash": "cda6192e52cc1504d134f144eec9b9f173182110be984df62028349101284d0b"
+    },
+    {
+      "Path": "LengthValue.atomic.json",
+      "ContentHash": "7946fd32c1f7b7a9aa5980a36b8506317c47940a1632da36906d543e31052637"
+    },
+    {
       "Path": "PortableCode.catalog.json",
-      "ContentHash": "a1c802ea3f4f49d99ddb7d37c05f3271853cd23b121146dd4f29df2a16b41077"
+      "ContentHash": "75c13b812274d2cdaf78c3039a8877aaa761858db4f6b76d8569d3496fee7308"
     },
     {
       "Path": "PortablePair.composite.json",
-      "ContentHash": "1c374a878eb54cf83cce866e660262e5702e579a11739149b5754a1649087a0e"
+      "ContentHash": "2674b5812c0d0b6c3d17972c99c0a8fd5b772af42fda84ba6e463a57b31433e2"
     },
     {
       "Path": "PortableValue.atomic.json",
-      "ContentHash": "b20280434f9d87c6c24c45ee0fb808390574e146d027b9558842a3ec728c1df7"
+      "ContentHash": "f0a9b36a5e83f27d78c47095d2d4e183a4038a0398c483b37a2c65d350ae161e"
     }
   ],
   "Definitions": [
+    {
+      "Id": "Examples.AreaValue",
+      "Family": "atomic",
+      "SourcePath": "AreaValue.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "f271f71567831691e1f5929c872d05f9ff8765cd8cb3c65b181a023746c85a40"
+    },
+    {
+      "Id": "Examples.BooleanFlag",
+      "Family": "atomic",
+      "SourcePath": "BooleanFlag.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "a7acb790be08455e1650e64e525acd973d5650485a262510e4dc287d6f52ebb3"
+    },
+    {
+      "Id": "Examples.DurationValue",
+      "Family": "atomic",
+      "SourcePath": "DurationValue.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "db5634c667d2bfc6d877b8e57d7fe0369c4eae5c32331ef0d46bb58b026b652f"
+    },
+    {
+      "Id": "Examples.GuidToken",
+      "Family": "atomic",
+      "SourcePath": "GuidToken.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "1f992bf3286a7a10ac8c929ac6f0d02357e361b8dbbdccc8fa46f4d2569b3e81"
+    },
+    {
+      "Id": "Examples.IntegerSequence",
+      "Family": "atomic",
+      "SourcePath": "IntegerSequence.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "29bbf1af9549e04459212eb9f216c181722bc159eea73183acb75348c9762c3e"
+    },
+    {
+      "Id": "Examples.LengthValue",
+      "Family": "atomic",
+      "SourcePath": "LengthValue.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "5e10153bc68c4d6fdbf1b8c59a00d1541f434d1ec97b1ad89914d449eb1cdbbc"
+    },
     {
       "Id": "Examples.PortableCode",
       "Family": "catalog",
       "SourcePath": "PortableCode.catalog.json",
       "Profile": "catalog.standard",
       "ProfileVersion": "2.0",
-      "SemanticHash": "78fc674f789de05f740866037a54d4adc1919c6426e3da4840276eb2b9c0f418"
+      "SemanticHash": "529e9c37e3a2ce6a1dacb942b0920fbb162f12a393864561738959c62a3c0c49"
     },
     {
       "Id": "Examples.PortablePair",
@@ -42,7 +120,7 @@
       "SourcePath": "PortablePair.composite.json",
       "Profile": "composite.standard",
       "ProfileVersion": "2.0",
-      "SemanticHash": "2fa297a510560996a348d0bb1419fe94da12297dd2129c2184fc717c66ec5e81"
+      "SemanticHash": "360c523dea949a43f11671a0e0ef9f5fc9b13ec7f60caa52ba500fdc453dd30c"
     },
     {
       "Id": "Examples.PortableValue",
@@ -50,26 +128,62 @@
       "SourcePath": "PortableValue.atomic.json",
       "Profile": "atomic.standard",
       "ProfileVersion": "2.0",
-      "SemanticHash": "5bbdd490fb7ca4fee1c40181d49f6cda241230d77871ba94d0d746d72466bbc7"
+      "SemanticHash": "3e15b91e6e24d3866a01042af2c246784bb3c713df0392bb1f6e10a236ee01b1"
     }
   ],
   "Artifacts": [
     {
+      "Path": "Examples/AreaValue.atomic.g.cs",
+      "Kind": "source",
+      "ContentHash": "b7f9bb2bd5e5f74181b58315ac52fd077761e7a04c21f60bb1b8fe25f2b64097",
+      "DefinitionId": "Examples.AreaValue"
+    },
+    {
+      "Path": "Examples/BooleanFlag.atomic.g.cs",
+      "Kind": "source",
+      "ContentHash": "e068ce3a4531a3510636ecd049721ee1af6fdd6f58bd1a33f9679803556d29b6",
+      "DefinitionId": "Examples.BooleanFlag"
+    },
+    {
+      "Path": "Examples/DurationValue.atomic.g.cs",
+      "Kind": "source",
+      "ContentHash": "1565924a34098d31aac7094f77c6289e65440d314035c96132568aa8641149ca",
+      "DefinitionId": "Examples.DurationValue"
+    },
+    {
+      "Path": "Examples/GuidToken.atomic.g.cs",
+      "Kind": "source",
+      "ContentHash": "e08b6d2fd7ebb862c1d3bf6a4d2a71d54d877232fa6da294af52233167e32b9c",
+      "DefinitionId": "Examples.GuidToken"
+    },
+    {
+      "Path": "Examples/IntegerSequence.atomic.g.cs",
+      "Kind": "source",
+      "ContentHash": "709ffa2b391a720798b1cba8e5236e6db35fd6456ff86a77a60da1fddf82508f",
+      "DefinitionId": "Examples.IntegerSequence"
+    },
+    {
+      "Path": "Examples/LengthValue.atomic.g.cs",
+      "Kind": "source",
+      "ContentHash": "ed0947d0079065e5aa47213020b5c5b2fc2e23828eb9176d5df50db35d328813",
+      "DefinitionId": "Examples.LengthValue"
+    },
+    {
       "Path": "Examples/PortableCode.catalog.g.cs",
       "Kind": "source",
-      "ContentHash": "b117a55020fd55d290aa898dcb4702d55ce96b379919d222a4ccddc6aedf0777",
+      "ContentHash": "20feefc2c795fd222e1fb9c2d850fe9ff505f977d91b0e12a0403919da8dfe94",
       "DefinitionId": "Examples.PortableCode"
     },
     {
       "Path": "Examples/PortablePair.composite.g.cs",
       "Kind": "source",
-      "ContentHash": "a21171698d84a90502f7c641d1f84ae038673d5ee9935191a219aa328fda1e74",
+      "ContentHash": "be888b847a2bfdd6284dbd46a67fa15577c529ab1a97732a0dbd825920127c0b",
       "DefinitionId": "Examples.PortablePair"
     },
     {
       "Path": "Examples/PortableValue.atomic.g.cs",
       "Kind": "source",
-      "ContentHash": "ff783220edd8ae867b1499574f47915066b3158c0accbd1e4aed41382f8eda92",
+      "ContentHash": "3d2a9796980bf306671d44d6b628916434566bc5ad4ec690a7028a354dae2ded",
       "DefinitionId": "Examples.PortableValue"
     }
   ]

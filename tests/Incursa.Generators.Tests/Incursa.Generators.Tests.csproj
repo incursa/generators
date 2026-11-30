@@ -15,6 +15,9 @@
     <None Include="..\..\schemas\v2\**\*" Link="SchemaV2\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="capability-profile-matrix.snapshot.json" Link="SchemaV2\capability-profile-matrix.snapshot.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\examples\v2\*.json" Link="SchemaV2\Examples\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\examples\materialization\definitions\*.json" Link="ReferenceDataFixtures\Definitions\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\examples\materialization\generated\**\*" Link="ReferenceDataFixtures\Generated\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\examples\reference-data-readiness\**\*" Link="ReferenceDataFixtures\Readiness\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Incursa.Generators.Engine\Incursa.Generators.Engine.csproj" />

@@ -1,1 +1,41 @@
-{"schemaVersion":"2.0","family":"catalog","id":"Examples.PortableCode","values":{"A":{"identity":"A"},"Custom":{"identity":"example:CUSTOM"}}}
+{
+  "schemaVersion": "2.0",
+  "family": "catalog",
+  "id": "Examples.PortableCode",
+  "defaultBehavior": "invalid",
+  "parsing": { "comparison": "ordinalIgnoreCase", "trim": true },
+  "metadata": {
+    "numericCode": { "type": "uint16", "required": true },
+    "minorUnit": { "type": "uint8", "required": true },
+    "standard": { "type": "boolean", "required": true },
+    "authority": { "type": { "primitive": "string", "nullable": true } }
+  },
+  "values": {
+    "Alpha": {
+      "identity": "XAA",
+      "display": "Example Alpha",
+      "parseAliases": ["alpha"],
+      "searchAliases": ["primary"],
+      "historicalIdentities": ["X-ALPHA"],
+      "authorityIdentities": [{ "authority": "example", "scheme": "code", "value": "001" }],
+      "properties": { "numericCode": 1, "minorUnit": 2, "standard": true, "authority": "example" }
+    },
+    "Legacy": {
+      "identity": "XLG",
+      "display": "Example Legacy",
+      "deprecated": true,
+      "replacedBy": "XAA",
+      "properties": { "numericCode": 2, "minorUnit": 2, "standard": false, "authority": "example" }
+    },
+    "Unknown": {
+      "identity": "UNKNOWN",
+      "unknown": true,
+      "properties": { "numericCode": 0, "minorUnit": 0, "standard": false, "authority": null }
+    },
+    "Custom": {
+      "identity": "example:CREDITS",
+      "display": "Example Credits",
+      "properties": { "numericCode": 0, "minorUnit": 4, "standard": false, "authority": "example" }
+    }
+  }
+}

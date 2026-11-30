@@ -3,7 +3,7 @@
 // Definition: Examples.PortableCode; Source: PortableCode.catalog.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: catalog.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: b4c70fe02d0ecac65c44d2f5af18345a2331c5bf1ecaf0810f50c60ad1888d75
+// Payload-SHA256: 4412d7c91c508ad4846add709cf5640ffe4cc8adecd22d609d64c41411bb0303
 #nullable enable
 namespace Examples;
 
@@ -16,19 +16,25 @@ public readonly partial struct PortableCode : global::System.IEquatable<Portable
     private static readonly string[] Identities = new string[]
     {
         default!,
-        "A",
-        "example:CUSTOM",
+        "XAA",
+        "example:CREDITS",
+        "XLG",
+        "UNKNOWN",
     };
     private static readonly string?[] DisplayNames = new string?[]
     {
         null,
-        "A",
-        "Custom",
+        "Example Alpha",
+        "Example Credits",
+        "Example Legacy",
+        "Unknown",
     };
     private static readonly bool[] DeprecatedFlags = new bool[]
     {
         false,
         false,
+        false,
+        true,
         false,
     };
     private static readonly bool[] UnknownFlags = new bool[]
@@ -36,21 +42,65 @@ public readonly partial struct PortableCode : global::System.IEquatable<Portable
         false,
         false,
         false,
+        false,
+        true,
     };
     private static readonly int[] ReplacementIndexes = new int[]
     {
         0,
         0,
         0,
+        1,
+        0,
     };
 
-    public static PortableCode A { get; } = new(1);
+    private static readonly string?[] Metadata_Authority = new string?[]
+    {
+        default,
+        "example",
+        "example",
+        "example",
+        null,
+    };
+
+    private static readonly byte[] Metadata_MinorUnit = new byte[]
+    {
+        default,
+        2,
+        4,
+        2,
+        0,
+    };
+
+    private static readonly ushort[] Metadata_NumericCode = new ushort[]
+    {
+        default,
+        1,
+        0,
+        2,
+        0,
+    };
+
+    private static readonly bool[] Metadata_Standard = new bool[]
+    {
+        default,
+        true,
+        false,
+        false,
+        false,
+    };
+
+    public static PortableCode Alpha { get; } = new(1);
     public static PortableCode Custom { get; } = new(2);
+    public static PortableCode Legacy { get; } = new(3);
+    public static PortableCode Unknown { get; } = new(4);
 
     private static readonly PortableCode[] All = new PortableCode[]
     {
-        A,
+        Alpha,
         Custom,
+        Legacy,
+        Unknown,
     };
     private static readonly global::System.Collections.Generic.IReadOnlyList<PortableCode> AllReadOnly = global::System.Array.AsReadOnly(All);
     public static global::System.Collections.Generic.IReadOnlyList<PortableCode> AllValues => AllReadOnly;
@@ -61,6 +111,10 @@ public readonly partial struct PortableCode : global::System.IEquatable<Portable
     public bool IsDeprecated => this.IsDefined ? DeprecatedFlags[this.index] : throw Undefined();
     public bool IsUnknown => this.IsDefined ? UnknownFlags[this.index] : throw Undefined();
     public PortableCode? Replacement => this.IsDefined ? (ReplacementIndexes[this.index] == 0 ? null : new(ReplacementIndexes[this.index])) : throw Undefined();
+    public string? Authority => this.IsDefined ? Metadata_Authority[this.index] : throw Undefined();
+    public byte MinorUnit => this.IsDefined ? Metadata_MinorUnit[this.index] : throw Undefined();
+    public ushort NumericCode => this.IsDefined ? Metadata_NumericCode[this.index] : throw Undefined();
+    public bool Standard => this.IsDefined ? Metadata_Standard[this.index] : throw Undefined();
     private static global::System.InvalidOperationException Undefined() => new("The catalog value is undefined.");
     public override string ToString() => this.Value;
 
@@ -68,10 +122,12 @@ public readonly partial struct PortableCode : global::System.IEquatable<Portable
     {
         result = default;
         if (value is null) return false;
+        value = value.Trim();
         if (value.Length == 0) return false;
         for (var i = 1; i < Identities.Length; i++)
         {
-            if (global::System.String.Equals(value, Identities[i], global::System.StringComparison.Ordinal)) { result = new(i); return true; }
+            if (global::System.String.Equals(value, Identities[i], global::System.StringComparison.OrdinalIgnoreCase)) { result = new(i); return true; }
+            if (global::System.String.Equals(value, "alpha", global::System.StringComparison.OrdinalIgnoreCase) ) { result = new(1); return true; }
         }
         return false;
     }
@@ -85,9 +141,12 @@ public readonly partial struct PortableCode : global::System.IEquatable<Portable
     {
         result = default;
         if (value is null) return false;
+        value = value.Trim();
         if (value.Length == 0) return false;
-        if (global::System.String.Equals(value, "A", global::System.StringComparison.Ordinal)) { result = new(1); return true; }
-        if (global::System.String.Equals(value, "example:CUSTOM", global::System.StringComparison.Ordinal)) { result = new(2); return true; }
+        if (global::System.String.Equals(value, "XAA", global::System.StringComparison.OrdinalIgnoreCase) || global::System.String.Equals(value, "X-ALPHA", global::System.StringComparison.OrdinalIgnoreCase)) { result = new(1); return true; }
+        if (global::System.String.Equals(value, "example:CREDITS", global::System.StringComparison.OrdinalIgnoreCase)) { result = new(2); return true; }
+        if (global::System.String.Equals(value, "XLG", global::System.StringComparison.OrdinalIgnoreCase)) { result = new(3); return true; }
+        if (global::System.String.Equals(value, "UNKNOWN", global::System.StringComparison.OrdinalIgnoreCase)) { result = new(4); return true; }
         return false;
     }
 
@@ -97,6 +156,7 @@ public readonly partial struct PortableCode : global::System.IEquatable<Portable
         global::System.ArgumentNullException.ThrowIfNull(scheme);
         global::System.ArgumentNullException.ThrowIfNull(value);
         result = default;
+        if (global::System.String.Equals(authority, "example", global::System.StringComparison.Ordinal) && global::System.String.Equals(scheme, "code", global::System.StringComparison.Ordinal) && global::System.String.Equals(value, "001", global::System.StringComparison.Ordinal) && global::System.String.Equals(instance, null, global::System.StringComparison.Ordinal)) { result = new(1); return true; }
         return false;
     }
     public static bool TryResolveAuthorityIdentity(string authority, string scheme, string value, out PortableCode result) => TryResolveAuthorityIdentity(authority, scheme, value, null, out result);
@@ -104,10 +164,13 @@ public readonly partial struct PortableCode : global::System.IEquatable<Portable
     public static global::System.Collections.Generic.IReadOnlyList<PortableCode> Search(string? value)
     {
         if (value is null) return global::System.Array.Empty<PortableCode>();
+        value = value.Trim();
         if (value.Length == 0) return global::System.Array.Empty<PortableCode>();
         var matches = new global::System.Collections.Generic.List<PortableCode>();
-        if (global::System.String.Equals(value, "A", global::System.StringComparison.Ordinal)) matches.Add(A);
-        if (global::System.String.Equals(value, "Custom", global::System.StringComparison.Ordinal) || global::System.String.Equals(value, "example:CUSTOM", global::System.StringComparison.Ordinal)) matches.Add(Custom);
+        if (global::System.String.Equals(value, "Alpha", global::System.StringComparison.OrdinalIgnoreCase) || global::System.String.Equals(value, "Example Alpha", global::System.StringComparison.OrdinalIgnoreCase) || global::System.String.Equals(value, "XAA", global::System.StringComparison.OrdinalIgnoreCase) || global::System.String.Equals(value, "alpha", global::System.StringComparison.OrdinalIgnoreCase) || global::System.String.Equals(value, "primary", global::System.StringComparison.OrdinalIgnoreCase)) matches.Add(Alpha);
+        if (global::System.String.Equals(value, "Custom", global::System.StringComparison.OrdinalIgnoreCase) || global::System.String.Equals(value, "Example Credits", global::System.StringComparison.OrdinalIgnoreCase) || global::System.String.Equals(value, "example:CREDITS", global::System.StringComparison.OrdinalIgnoreCase)) matches.Add(Custom);
+        if (global::System.String.Equals(value, "Legacy", global::System.StringComparison.OrdinalIgnoreCase) || global::System.String.Equals(value, "Example Legacy", global::System.StringComparison.OrdinalIgnoreCase) || global::System.String.Equals(value, "XLG", global::System.StringComparison.OrdinalIgnoreCase)) matches.Add(Legacy);
+        if (global::System.String.Equals(value, "Unknown", global::System.StringComparison.OrdinalIgnoreCase) || global::System.String.Equals(value, "UNKNOWN", global::System.StringComparison.OrdinalIgnoreCase)) matches.Add(Unknown);
         return matches.Count == 0 ? global::System.Array.Empty<PortableCode>() : matches.AsReadOnly();
     }
     public static bool TrySearchSingle(string? value, out PortableCode result)
@@ -131,21 +194,25 @@ public readonly partial struct PortableCode : global::System.IEquatable<Portable
         return this.IsDefined ? onDefined(this) : onUndefined();
     }
 
-    public void Switch(global::System.Action caseA, global::System.Action caseCustom)
+    public void Switch(global::System.Action caseAlpha, global::System.Action caseCustom, global::System.Action caseLegacy, global::System.Action caseUnknown)
     {
         switch (this.index)
         {
-            case 1: caseA(); return;
+            case 1: caseAlpha(); return;
             case 2: caseCustom(); return;
+            case 3: caseLegacy(); return;
+            case 4: caseUnknown(); return;
             default: throw Undefined();
         }
     }
-    public TResult Map<TResult>(global::System.Func<TResult> caseA, global::System.Func<TResult> caseCustom)
+    public TResult Map<TResult>(global::System.Func<TResult> caseAlpha, global::System.Func<TResult> caseCustom, global::System.Func<TResult> caseLegacy, global::System.Func<TResult> caseUnknown)
     {
         switch (this.index)
         {
-            case 1: return caseA();
+            case 1: return caseAlpha();
             case 2: return caseCustom();
+            case 3: return caseLegacy();
+            case 4: return caseUnknown();
             default: throw Undefined();
         }
     }
