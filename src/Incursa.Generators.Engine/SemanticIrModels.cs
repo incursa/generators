@@ -91,7 +91,16 @@ public sealed record SemanticCompositeEncoding(
     string Delimiter,
     string Escape,
     string? Version,
-    int? MaximumLength);
+    int? MaximumLength,
+    string Ordering,
+    string Normalization,
+    string JsonRepresentation)
+{
+    public SemanticCompositeEncoding(string kind, string delimiter, string escape, string? version, int? maximumLength)
+        : this(kind, delimiter, escape, version, maximumLength, "definition", "none", "scalar")
+    {
+    }
+}
 
 public enum SemanticExactNumberKind
 {

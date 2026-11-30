@@ -95,6 +95,7 @@ Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'Incursa.Generators.Pa
 Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'PackageCurrency.enum.json') -Destination $workingDirectory
 Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'AtomicOrderId.atomic.json') -Destination $workingDirectory
 Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'PortableCatalog.catalog.json') -Destination $workingDirectory
+Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'PortableComposite.composite.json') -Destination $workingDirectory
 Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'Program.cs') -Destination $workingDirectory
 $projectPath = Join-Path $workingDirectory 'Incursa.Generators.PackageOnlyConsumer.csproj'
 $localPackageCache = Join-Path $workingDirectory '.packages'

@@ -69,6 +69,7 @@ These descriptors are tracked in `AnalyzerReleases.Unshipped.md` until their fir
 | `GENV2320` | Catalog storage or identity is incompatible with the bounded catalog contract. |
 | `GENV2321` | Catalog parse, historical, or authority identity roles are malformed or ambiguous. |
 | `GENV2322` | More than one catalog member is marked as the explicit unknown value. |
+| `GENV2323` | A composite encoding or nullability rule is malformed or ambiguous. |
 | `GENV2401` | The backend does not support the semantic IR version. |
 | `GENV2402` | The backend has no explicit representation for a used primitive. |
 | `GENV2403` | The backend does not support a resolved semantic capability. |
@@ -83,6 +84,9 @@ These descriptors are tracked in `AnalyzerReleases.Unshipped.md` until their fir
 | `GENV2504` | An atomic validation rule is invalid or incompatible with the selected storage type. |
 | `GENV2521` | A validated input cannot be consumed by the C# catalog backend. |
 | `GENV2522` | A catalog semantic option is outside the bounded C# catalog profile. |
+| `GENV2531` | Two composite definitions collide after deterministic C# name lowering. |
+| `GENV2532` | A composite part cannot be represented by the C# backend. |
+| `GENV2533` | A composite definition requires behavior outside the bounded C# profile. |
 | `GENV2523` | A catalog member or metadata name cannot be lowered to a distinct, safe C# identifier. |
 | `GENV2524` | A catalog metadata type or value has no lossless bounded C# representation. |
 

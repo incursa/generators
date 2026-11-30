@@ -5,5 +5,14 @@
   "id": "example.qualified-code",
   "capabilityProfile": { "name": "composite.standard", "version": "2.0" },
   "parts": [{ "name": "authority", "type": "string" }, { "name": "code", "type": "string" }],
-  "encoding": { "kind": "delimited", "delimiter": ":", "escape": "percent", "version": "1" }
+  "encoding": {
+    "kind": "delimited",
+    "delimiter": ":",
+    "escape": "percent",
+    "version": "1",
+    "ordering": "definition",
+    "normalization": "trim",
+    "maximumLength": 128,
+    "jsonRepresentation": "scalar"
+  }
 }
