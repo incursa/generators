@@ -40,7 +40,7 @@ public sealed class CSharpCompositeValueBackend : SemanticIrBackend
             names.Add(lowered.FullName, definition);
             if (CSharpCompositeValueEmitter.TryEmit(model, definition, lowered, diagnostics, out var content))
             {
-                artifacts.Add(new GeneratedArtifact(lowered.RelativePath.Replace(".atomic.g.cs", ".composite.g.cs"), content));
+                artifacts.Add(new GeneratedArtifact(lowered.RelativePath.Replace(".atomic.g.cs", ".composite.g.cs"), content, definitionId: definition.Id));
             }
         }
 
@@ -49,7 +49,10 @@ public sealed class CSharpCompositeValueBackend : SemanticIrBackend
             : artifacts;
     }
 
-    private static SemanticBackendProfile CreateProfile()
+    internal IReadOnlyList<GeneratedArtifact> EmitFamily(SemanticIrModel model, ICollection<GenerationDiagnostic> diagnostics, CancellationToken cancellationToken) =>
+        EmitValidated(model, diagnostics, cancellationToken);
+
+    internal static SemanticBackendProfile CreateProfile()
     {
         var capabilities = new[]
         {
@@ -181,7 +184,7 @@ internal static class CSharpCompositeValueEmitter
 
         var propertyStem = part.Name.Replace('-', '_').Replace('.', '_');
         propertyStem = char.ToUpperInvariant(propertyStem[0]) + propertyStem.Substring(1);
-        var lowered = CSharpEmission.Identifier(propertyStem);
+        var lowered = PortableCSharpEmission.Identifier(propertyStem);
         return new Part(part, lowered, type, "p" + index.ToString(System.Globalization.CultureInfo.InvariantCulture), part.Name);
     }
 
@@ -229,9 +232,9 @@ internal static class CSharpCompositeValueEmitter
 
     private static void EmitConstants(StringBuilder b, SemanticCompositeEncoding e)
     {
-        b.Append("    private const string Delimiter = ").Append(CSharpEmission.StringLiteral(e.Delimiter)).AppendLine(";")
-            .Append("    private static readonly string EscapeMode = ").Append(CSharpEmission.StringLiteral(e.Escape)).AppendLine(";")
-            .Append("    private static readonly string? EncodingVersion = ").Append(e.Version is null ? "null" : CSharpEmission.StringLiteral(e.Version)).AppendLine(";")
+        b.Append("    private const string Delimiter = ").Append(PortableCSharpEmission.StringLiteral(e.Delimiter)).AppendLine(";")
+            .Append("    private static readonly string EscapeMode = ").Append(PortableCSharpEmission.StringLiteral(e.Escape)).AppendLine(";")
+            .Append("    private static readonly string? EncodingVersion = ").Append(e.Version is null ? "null" : PortableCSharpEmission.StringLiteral(e.Version)).AppendLine(";")
             .Append("    private const int MaximumLength = ").Append(e.MaximumLength?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "int.MaxValue").AppendLine(";")
             .AppendLine();
     }
@@ -434,7 +437,7 @@ internal static class CSharpCompositeValueEmitter
                 .AppendLine("            {");
             foreach (var part in parts)
             {
-                b.Append("                case ").Append(CSharpEmission.StringLiteral(part.JsonName)).AppendLine(":")
+                b.Append("                case ").Append(PortableCSharpEmission.StringLiteral(part.JsonName)).AppendLine(":")
                     .Append("                    ").Append(part.Parameter).Append(" = global::System.Text.Json.JsonSerializer.Deserialize<").Append(PropertyType(part)).AppendLine(">(property.Value.GetRawText(), options);");
                 if (!part.Semantic.Optional) b.Append("                    has").Append(part.Name).AppendLine(" = true;");
                 b.AppendLine("                    break;");
@@ -454,7 +457,7 @@ internal static class CSharpCompositeValueEmitter
             {
                 if (part.Semantic.Optional) b.Append("        if (value.").Append(part.Name).AppendLine(" is not null)").AppendLine("        {");
                 var indent = part.Semantic.Optional ? "            " : "        ";
-                b.Append(indent).Append("writer.WritePropertyName(").Append(CSharpEmission.StringLiteral(part.JsonName)).AppendLine(");")
+                b.Append(indent).Append("writer.WritePropertyName(").Append(PortableCSharpEmission.StringLiteral(part.JsonName)).AppendLine(");")
                     .Append(indent).Append("global::System.Text.Json.JsonSerializer.Serialize(writer, value.").Append(part.Name).AppendLine(", options);");
                 if (part.Semantic.Optional) b.AppendLine("        }");
             }

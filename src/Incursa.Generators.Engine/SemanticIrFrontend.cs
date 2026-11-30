@@ -16,6 +16,9 @@ public sealed class SemanticIrFrontend : IDefinitionFrontend<SemanticIrModel>
         var semantic = compiler.Compile(portable.Value, diagnostics);
         return semantic is null
             ? null
-            : new SemanticDocument<SemanticIrModel>(semantic, SemanticIrModel.CurrentVersion, semantic.CanonicalRepresentation);
+            : new SemanticDocument<SemanticIrModel>(semantic, SemanticIrModel.CurrentVersion, semantic.CanonicalRepresentation)
+            {
+                SchemaVersion = PortableJsonDefinitionFrontend.CurrentSchemaVersion,
+            };
     }
 }

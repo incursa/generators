@@ -247,8 +247,9 @@ public sealed class SemanticIrModel : IEquatable<SemanticIrModel>
 
     private readonly SemanticIrDefinition[] definitions;
 
-    internal SemanticIrModel(IEnumerable<SemanticIrDefinition> definitions)
+    public SemanticIrModel(IEnumerable<SemanticIrDefinition> definitions)
     {
+        if (definitions is null) throw new ArgumentNullException(nameof(definitions));
         this.definitions = definitions.OrderBy(static item => item.Id, StringComparer.Ordinal).ToArray();
         CanonicalRepresentation = string.Join("\n", this.definitions.Select(static item => item.CanonicalRepresentation));
     }

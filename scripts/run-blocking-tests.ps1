@@ -39,6 +39,8 @@ $projects = @(
 $resolvedResultsDirectory = New-CleanDirectory $ResultsDirectory
 $toolProject = Resolve-RepoPath 'src/Incursa.Generators.Tool/Incursa.Generators.Tool.csproj'
 $appDefinitionsConfigPath = Resolve-RepoPath $AppDefinitionsConfig
+$portableDefinitionsPath = Resolve-RepoPath 'examples/materialization/definitions'
+$portableCommittedOutputPath = Resolve-RepoPath 'examples/materialization/generated'
 
 Write-Host '=== Blocking Lane ===' -ForegroundColor Cyan
 Write-Host "Configuration: $Configuration" -ForegroundColor Yellow
@@ -49,6 +51,21 @@ Write-Host "Results directory: $(Get-RelativeRepoPath $resolvedResultsDirectory)
 Write-Host ''
 
 Invoke-RepositoryBuild -Solution $Solution -Configuration $Configuration -NoRestore:$NoRestore -NoBuild:$NoBuild
+
+Write-Host 'Checking committed portable Generator v2 outputs for drift...' -ForegroundColor Cyan
+& dotnet run --project $toolProject --configuration $Configuration --no-build -- generate --input $portableDefinitionsPath --output $portableCommittedOutputPath --check
+if ($LASTEXITCODE -ne 0) {
+    throw "Portable committed-output drift check failed with exit code $LASTEXITCODE."
+}
+
+$portableEphemeralOutputPath = New-CleanDirectory (Join-Path $resolvedResultsDirectory 'portable-generated')
+Write-Host 'Writing and checking ephemeral portable Generator v2 outputs...' -ForegroundColor Cyan
+& dotnet run --project $toolProject --configuration $Configuration --no-build -- generate --input $portableDefinitionsPath --output $portableEphemeralOutputPath --write
+if ($LASTEXITCODE -ne 0) { throw "Portable ephemeral write failed with exit code $LASTEXITCODE." }
+& dotnet run --project $toolProject --configuration $Configuration --no-build -- generate --input $portableDefinitionsPath --output $portableEphemeralOutputPath --check
+if ($LASTEXITCODE -ne 0) { throw "Portable ephemeral check failed with exit code $LASTEXITCODE." }
+
+Write-Host ''
 
 Write-Host 'Checking generated app-definition outputs for drift...' -ForegroundColor Cyan
 $checkArgs = @(
@@ -91,7 +108,8 @@ foreach ($project in $projects) {
 
 Write-LaneSummary -Title 'Blocking Lane' -ResultsDirectory $resolvedResultsDirectory -Notes @(
     'Blocking excludes `ExtendedTest`, `Explicit`, and `KnownIssue` tests.',
-    "App-definition drift check passed for ``$(Get-RelativeRepoPath $appDefinitionsConfigPath)``."
+    "App-definition drift check passed for ``$(Get-RelativeRepoPath $appDefinitionsConfigPath)``.",
+    'Portable committed and ephemeral materialization drift checks passed.'
 )
 
 if ($failures.Count -gt 0) {

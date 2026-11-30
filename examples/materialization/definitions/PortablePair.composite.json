@@ -1,0 +1,1 @@
+{"schemaVersion":"2.0","family":"composite","id":"Examples.PortablePair","parts":[{"name":"left","type":"string"},{"name":"right","type":"int32"}],"encoding":{"delimiter":"|","escape":"backslash"}}

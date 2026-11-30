@@ -47,7 +47,7 @@ public sealed class CSharpAtomicValueBackend : SemanticIrBackend
             names.Add(loweredName.FullName, definition);
             if (CSharpAtomicValueEmitter.TryEmit(definition, loweredName, diagnostics, out var content))
             {
-                artifacts.Add(new GeneratedArtifact(loweredName.RelativePath, content));
+                artifacts.Add(new GeneratedArtifact(loweredName.RelativePath, content, definitionId: definition.Id));
             }
         }
 
@@ -56,7 +56,10 @@ public sealed class CSharpAtomicValueBackend : SemanticIrBackend
             : artifacts;
     }
 
-    private static SemanticBackendProfile CreateProfile()
+    internal IReadOnlyList<GeneratedArtifact> EmitFamily(SemanticIrModel model, ICollection<GenerationDiagnostic> diagnostics, CancellationToken cancellationToken) =>
+        EmitValidated(model, diagnostics, cancellationToken);
+
+    internal static SemanticBackendProfile CreateProfile()
     {
         var capabilities = new[]
         {
@@ -333,7 +336,7 @@ internal static class CSharpAtomicValueEmitter
         {
             TryPattern(pattern.CanonicalValue, out var value, out _);
             builder.AppendLine("    private static readonly global::System.Text.RegularExpressions.Regex ValidationPattern = new(")
-                .Append("        ").Append(CSharpEmission.StringLiteral(value!)).AppendLine(",")
+                .Append("        ").Append(PortableCSharpEmission.StringLiteral(value!)).AppendLine(",")
                 .AppendLine("        global::System.Text.RegularExpressions.RegexOptions.CultureInvariant,")
                 .AppendLine("        global::System.TimeSpan.FromSeconds(1));")
                 .AppendLine();
@@ -629,31 +632,31 @@ internal static class CSharpAtomicValueEmitter
         switch (primitive)
         {
             case SemanticPrimitiveKind.String:
-                literal = CSharpEmission.StringLiteral(value);
+                literal = PortableCSharpEmission.StringLiteral(value);
                 return true;
             case SemanticPrimitiveKind.Boolean when bool.TryParse(value, out var boolean):
                 literal = boolean ? "true" : "false";
                 return true;
             case SemanticPrimitiveKind.Guid when Guid.TryParseExact(value, "D", out _):
-                literal = "new global::System.Guid(" + CSharpEmission.StringLiteral(value) + ")";
+                literal = "new global::System.Guid(" + PortableCSharpEmission.StringLiteral(value) + ")";
                 return true;
             case SemanticPrimitiveKind.Date when DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _):
-                literal = "global::System.DateOnly.ParseExact(" + CSharpEmission.StringLiteral(value) + ", \"yyyy-MM-dd\", global::System.Globalization.CultureInfo.InvariantCulture)";
+                literal = "global::System.DateOnly.ParseExact(" + PortableCSharpEmission.StringLiteral(value) + ", \"yyyy-MM-dd\", global::System.Globalization.CultureInfo.InvariantCulture)";
                 return true;
             case SemanticPrimitiveKind.Time when DateTime.TryParseExact(value, "HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture, DateTimeStyles.None, out _):
-                literal = "global::System.TimeOnly.ParseExact(" + CSharpEmission.StringLiteral(value) + ", \"O\", global::System.Globalization.CultureInfo.InvariantCulture)";
+                literal = "global::System.TimeOnly.ParseExact(" + PortableCSharpEmission.StringLiteral(value) + ", \"O\", global::System.Globalization.CultureInfo.InvariantCulture)";
                 return true;
             case SemanticPrimitiveKind.DateTime when DateTimeOffset.TryParseExact(value, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out _):
-                literal = "global::System.DateTimeOffset.ParseExact(" + CSharpEmission.StringLiteral(value) + ", \"O\", global::System.Globalization.CultureInfo.InvariantCulture)";
+                literal = "global::System.DateTimeOffset.ParseExact(" + PortableCSharpEmission.StringLiteral(value) + ", \"O\", global::System.Globalization.CultureInfo.InvariantCulture)";
                 return true;
             case SemanticPrimitiveKind.Duration when TimeSpan.TryParseExact(value, "c", CultureInfo.InvariantCulture, out _):
-                literal = "global::System.TimeSpan.ParseExact(" + CSharpEmission.StringLiteral(value) + ", \"c\", global::System.Globalization.CultureInfo.InvariantCulture)";
+                literal = "global::System.TimeSpan.ParseExact(" + PortableCSharpEmission.StringLiteral(value) + ", \"c\", global::System.Globalization.CultureInfo.InvariantCulture)";
                 return true;
             case SemanticPrimitiveKind.BigInteger when BigInteger.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _):
-                literal = "global::System.Numerics.BigInteger.Parse(" + CSharpEmission.StringLiteral(value) + ", global::System.Globalization.CultureInfo.InvariantCulture)";
+                literal = "global::System.Numerics.BigInteger.Parse(" + PortableCSharpEmission.StringLiteral(value) + ", global::System.Globalization.CultureInfo.InvariantCulture)";
                 return true;
             default:
-                return CSharpEmission.TryNumericLiteral(value, StorageName(primitive), out literal, out _);
+                return PortableCSharpEmission.TryNumericLiteral(value, StorageName(primitive), out literal, out _);
         }
     }
 
@@ -698,6 +701,6 @@ internal static class CSharpAtomicValueEmitter
     {
         var lowered = value.Replace('-', '_');
         if (lowered.Length == 0 || char.IsDigit(lowered[0])) lowered = "_" + lowered;
-        return CSharpEmission.Identifier(lowered);
+        return PortableCSharpEmission.Identifier(lowered);
     }
 }

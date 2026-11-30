@@ -1,6 +1,9 @@
 namespace Incursa.Generators.Tool.Console;
 
+using Incursa.Generators;
 using Incursa.Generators.Engine;
+
+#pragma warning disable MA0051 // The bounded command parser intentionally keeps its complete option policy together.
 
 /// <summary>CLI delivery adapter for portable Generator v2 definitions.</summary>
 public static class PortableDefinitionCommandRunner
@@ -24,17 +27,41 @@ public static class PortableDefinitionCommandRunner
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(string.Equals(command.Name, "migrate", StringComparison.Ordinal)
                 ? RunMigrate(command, stdout, stderr, cancellationToken)
-                : RunSemantic(command, stdout, stderr, cancellationToken));
+                : string.Equals(command.Name, "generate", StringComparison.Ordinal)
+                    ? RunGenerate(command, stdout, stderr, cancellationToken)
+                    : RunSemantic(command, stdout, stderr, cancellationToken));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or System.Text.Json.JsonException)
         {
             stderr.WriteLine($"error CLI1001: {exception.Message}");
             return Task.FromResult(1);
         }
+    }
+
+    private static int RunGenerate(Command command, TextWriter stdout, TextWriter stderr, CancellationToken cancellationToken)
+    {
+        var batch = LoadBatch(command.InputPath!);
+        if (batch.Inputs.Count == 0)
+        {
+            stderr.WriteLine($"{Normalize(command.InputPath!)}: error CLI1002: No portable Generator v2 definition files were found.");
+            return 1;
+        }
+
+        var engine = new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), new CSharpPortableBackend());
+        var result = engine.Generate(new GenerationRequest(batch, IncludedLogicalPaths: command.Includes.Count == 0 ? null : command.Includes), cancellationToken);
+        WriteDiagnostics(result.Diagnostics, stdout, stderr);
+        if (!result.Success) return 1;
+
+        var materialized = ArtifactMaterializer.Execute(command.OutputPath!, result, command.Write ? MaterializationMode.Write : MaterializationMode.Check);
+        foreach (var path in materialized.DriftedPaths)
+            (materialized.Success ? stdout : stderr).WriteLine($"{path}: {(command.Write ? "updated" : "error CLI3001: generated output is missing, stale, unexpected, or edited")}");
+        var mode = command.Write ? "Materialized" : "Checked";
+        (materialized.Success ? stdout : stderr).WriteLine($"{mode} {result.Artifacts.Count} artifact(s); wrote {materialized.Written}, deleted {materialized.Deleted}, unchanged {materialized.Unchanged}.");
+        return materialized.Success ? 0 : 1;
     }
 
     private static int RunSemantic(Command command, TextWriter stdout, TextWriter stderr, CancellationToken cancellationToken)
@@ -148,7 +175,7 @@ public static class PortableDefinitionCommandRunner
     {
         command = new Command(args.Length == 0 ? string.Empty : args[0].ToLowerInvariant());
         error = string.Empty;
-        if (command.Name is not ("validate" or "explain" or "migrate"))
+        if (command.Name is not ("validate" or "explain" or "migrate" or "generate"))
         {
             error = args.Length == 0 ? "A command is required." : $"Unknown portable command '{args[0]}'.";
             return false;
@@ -169,6 +196,16 @@ public static class PortableDefinitionCommandRunner
                 case "--force":
                     command = command with { Force = true };
                     break;
+                case "--write":
+                    command = command with { Write = true };
+                    break;
+                case "--check":
+                    command = command with { Check = true };
+                    break;
+                case "--include":
+                    if (!Read(args, ref index, out var include)) { error = "Option '--include' requires a logical path value."; return false; }
+                    command.Includes.Add(Normalize(include!));
+                    break;
                 default:
                     error = $"Unknown option '{args[index]}'.";
                     return false;
@@ -180,7 +217,13 @@ public static class PortableDefinitionCommandRunner
         {
             if (string.IsNullOrWhiteSpace(command.OutputPath)) { error = "Option '--output' is required for migrate."; return false; }
         }
-        else if (command.OutputPath is not null || command.Force)
+        else if (string.Equals(command.Name, "generate", StringComparison.Ordinal))
+        {
+            if (string.IsNullOrWhiteSpace(command.OutputPath)) { error = "Option '--output' is required for generate."; return false; }
+            if (command.Write == command.Check) { error = "Generate requires exactly one of '--write' or '--check'."; return false; }
+            if (command.Force) { error = "Option '--force' is only valid with migrate."; return false; }
+        }
+        else if (command.OutputPath is not null || command.Force || command.Write || command.Check || command.Includes.Count > 0)
         {
             error = "Options '--output' and '--force' are only valid with migrate.";
             return false;
@@ -199,5 +242,14 @@ public static class PortableDefinitionCommandRunner
     private static string Normalize(string path) => path.Replace('\\', '/');
     private static string NormalizeText(string value) => value.Replace("\r\n", "\n").Replace('\r', '\n');
 
-    private sealed record Command(string Name, string? InputPath = null, string? OutputPath = null, bool Force = false);
+    private sealed record Command(
+        string Name,
+        string? InputPath = null,
+        string? OutputPath = null,
+        bool Force = false,
+        bool Write = false,
+        bool Check = false)
+    {
+        public List<string> Includes { get; } = [];
+    }
 }

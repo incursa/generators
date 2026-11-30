@@ -58,8 +58,10 @@ public static class ToolCommandRunner
         if (args.Length == 0) return false;
         if (args[0].Equals("explain", StringComparison.OrdinalIgnoreCase)
             || args[0].Equals("migrate", StringComparison.OrdinalIgnoreCase)) return true;
-        return args[0].Equals("validate", StringComparison.OrdinalIgnoreCase)
-            && args.Any(static argument => argument.Equals("--input", StringComparison.Ordinal));
+        var hasInput = args.Any(static argument => argument.Equals("--input", StringComparison.Ordinal));
+        return hasInput
+            && (args[0].Equals("validate", StringComparison.OrdinalIgnoreCase)
+                || args[0].Equals("generate", StringComparison.OrdinalIgnoreCase));
     }
 
 #pragma warning disable MA0051 // Retained compatibility parser; portable commands use a separate bounded parser.
@@ -247,6 +249,7 @@ public static class ToolCommandRunner
         writer.WriteLine("  incursa-appdefs generate --config <path> [--definitions <path>] [--filter <pattern>] (--write | --check) [--verbosity <level>]");
         writer.WriteLine("  incursa-appdefs validate --input <file-or-directory>");
         writer.WriteLine("  incursa-appdefs explain --input <file-or-directory>");
+        writer.WriteLine("  incursa-appdefs generate --input <file-or-directory> --output <directory> (--write | --check) [--include <logical-path>]...");
         writer.WriteLine("  incursa-appdefs migrate --input <legacy-file> --output <v2-file> [--force]");
         writer.WriteLine();
         writer.WriteLine("Verbosity:");

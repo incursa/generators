@@ -1,6 +1,9 @@
 namespace Incursa.Generators.Engine;
 
-public sealed record SemanticDocument<T>(T Value, string Version, string CanonicalRepresentation);
+public sealed record SemanticDocument<T>(T Value, string Version, string CanonicalRepresentation)
+{
+    public string? SchemaVersion { get; init; }
+}
 
 public interface IDefinitionFrontend<T>
 {
@@ -30,7 +33,27 @@ public sealed record GenerationResult(
     IReadOnlyList<GenerationDiagnostic> Diagnostics)
 {
     public bool Success => Diagnostics.All(static item => item.Severity != GenerationDiagnosticSeverity.Error);
+
+    public string? SemanticVersion { get; init; }
+
+    public string? SchemaVersion { get; init; }
+
+    public IReadOnlyList<GenerationInputProvenance> Inputs { get; init; } = Array.Empty<GenerationInputProvenance>();
+
+    public IReadOnlyList<string> SelectedScope { get; init; } = Array.Empty<string>();
+
+    public IReadOnlyList<GenerationDefinitionProvenance> Definitions { get; init; } = Array.Empty<GenerationDefinitionProvenance>();
 }
+
+public sealed record GenerationInputProvenance(string LogicalPath, string ContentHash);
+
+public sealed record GenerationDefinitionProvenance(
+    string Id,
+    string Family,
+    string SourcePath,
+    string Profile,
+    string ProfileVersion,
+    string SemanticHash);
 
 public sealed class DeterministicGenerationEngine<T>
 {
@@ -89,7 +112,26 @@ public sealed class DeterministicGenerationEngine<T>
             semanticHash,
             outputHash,
             artifacts,
-            diagnostics.OrderBy(static item => item.Location?.Path, StringComparer.Ordinal).ThenBy(static item => item.Location?.Pointer, StringComparer.Ordinal).ThenBy(static item => item.Id, StringComparer.Ordinal).ToArray());
+            diagnostics.OrderBy(static item => item.Location?.Path, StringComparer.Ordinal).ThenBy(static item => item.Location?.Pointer, StringComparer.Ordinal).ThenBy(static item => item.Id, StringComparer.Ordinal).ToArray())
+        {
+            SemanticVersion = document?.Version,
+            SchemaVersion = document?.SchemaVersion,
+            Inputs = definitions.Inputs.Select(static item => new GenerationInputProvenance(item.LogicalPath, item.ContentHash)).ToArray(),
+            SelectedScope = definitions.Inputs.Select(static item => item.LogicalPath).ToArray(),
+            Definitions = CreateDefinitionProvenance(document),
+        };
+    }
+
+    private static IReadOnlyList<GenerationDefinitionProvenance> CreateDefinitionProvenance(SemanticDocument<T>? document)
+    {
+        if (document is null || document.Value is not SemanticIrModel model) return Array.Empty<GenerationDefinitionProvenance>();
+        return model.Definitions.Select(static item => new GenerationDefinitionProvenance(
+            item.Id,
+            item.Family.ToString().ToLowerInvariant(),
+            item.Locations.Find("/id").Path,
+            item.Capabilities.Name,
+            item.Capabilities.Version,
+            ContentHash.Compute(item.CanonicalRepresentation))).ToArray();
     }
 
     private static DefinitionBatch SelectDefinitions(GenerationRequest request, ICollection<GenerationDiagnostic> diagnostics)

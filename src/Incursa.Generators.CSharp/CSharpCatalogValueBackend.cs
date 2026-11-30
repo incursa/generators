@@ -43,7 +43,7 @@ public sealed class CSharpCatalogValueBackend : SemanticIrBackend
             names.Add(lowered.FullName, definition);
             if (CSharpCatalogValueEmitter.TryEmit(definition, lowered, diagnostics, out var content))
             {
-                artifacts.Add(new GeneratedArtifact(lowered.RelativePath.Replace(".atomic.g.cs", ".catalog.g.cs"), content));
+                artifacts.Add(new GeneratedArtifact(lowered.RelativePath.Replace(".atomic.g.cs", ".catalog.g.cs"), content, definitionId: definition.Id));
             }
         }
 
@@ -52,7 +52,10 @@ public sealed class CSharpCatalogValueBackend : SemanticIrBackend
             : artifacts;
     }
 
-    private static SemanticBackendProfile CreateProfile()
+    internal IReadOnlyList<GeneratedArtifact> EmitFamily(SemanticIrModel model, ICollection<GenerationDiagnostic> diagnostics, CancellationToken cancellationToken) =>
+        EmitValidated(model, diagnostics, cancellationToken);
+
+    internal static SemanticBackendProfile CreateProfile()
     {
         var capabilities = new[]
         {
@@ -134,12 +137,12 @@ internal static class CSharpCatalogValueEmitter
         foreach (var member in definition.Members)
         {
             var candidate = member.Name.Replace('-', '_');
-            if (!CSharpEmission.IsIdentifier(candidate))
+            if (!PortableCSharpEmission.IsIdentifier(candidate))
             {
                 Error("GENV2523", $"Catalog member '{member.Name}' cannot be lowered to a valid C# identifier.", member.Source.Pointer);
                 continue;
             }
-            var lowered = CSharpEmission.Identifier(candidate);
+            var lowered = PortableCSharpEmission.Identifier(candidate);
             if (names.ContainsKey(lowered)) Error("GENV2523", $"Catalog member '{member.Name}' collides with another C# member after lowering.", member.Source.Pointer);
             else names.Add(lowered, member.Source);
         }
@@ -148,12 +151,12 @@ internal static class CSharpCatalogValueEmitter
         {
             if (!TryType(field.Type.Primitive, out _)) Error("GENV2524", $"Metadata field '{field.Name}' has no bounded C# catalog representation.", $"/metadata/{Escape(field.Name)}/type");
             var candidate = ToPascal(field.Name);
-            if (!CSharpEmission.IsIdentifier(candidate))
+            if (!PortableCSharpEmission.IsIdentifier(candidate))
             {
                 Error("GENV2523", $"Metadata field '{field.Name}' cannot be lowered to a valid C# identifier.", $"/metadata/{Escape(field.Name)}");
                 continue;
             }
-            var lowered = CSharpEmission.Identifier(candidate);
+            var lowered = PortableCSharpEmission.Identifier(candidate);
             if (names.ContainsKey(lowered)) Error("GENV2523", $"Metadata field '{field.Name}' collides with another generated C# member.", $"/metadata/{Escape(field.Name)}");
             else names.Add(lowered, definition.Locations.Find($"/metadata/{Escape(field.Name)}"));
 
@@ -163,7 +166,7 @@ internal static class CSharpCatalogValueEmitter
                 {
                     if (member.Properties.TryGetValue(field.Name, out var raw)
                         && !string.Equals(raw, "null", StringComparison.Ordinal)
-                        && !CSharpEmission.TryNumericLiteral(raw, "decimal", out _, out _))
+                        && !PortableCSharpEmission.TryNumericLiteral(raw, "decimal", out _, out _))
                     {
                         Error("GENV2524", $"Metadata field '{field.Name}' for member '{member.Name}' is outside the C# decimal range.", $"/values/{Escape(member.Name)}/properties/{Escape(field.Name)}");
                     }
@@ -183,7 +186,7 @@ internal static class CSharpCatalogValueEmitter
         b.AppendLine("    };")
             .AppendLine("    private static readonly string?[] DisplayNames = new string?[]")
             .AppendLine("    {").AppendLine("        null,");
-        foreach (var member in d.Members) b.Append("        ").Append(CSharpEmission.StringLiteral(member.Display ?? member.Name)).AppendLine(",");
+        foreach (var member in d.Members) b.Append("        ").Append(PortableCSharpEmission.StringLiteral(member.Display ?? member.Name)).AppendLine(",");
         b.AppendLine("    };")
             .AppendLine("    private static readonly bool[] DeprecatedFlags = new bool[]")
             .AppendLine("    {").AppendLine("        false,");
@@ -221,11 +224,11 @@ internal static class CSharpCatalogValueEmitter
     {
         var index = 1;
         foreach (var member in d.Members)
-            b.Append("    public static ").Append(typeName).Append(' ').Append(CSharpEmission.Identifier(member.Name.Replace('-', '_')))
+            b.Append("    public static ").Append(typeName).Append(' ').Append(PortableCSharpEmission.Identifier(member.Name.Replace('-', '_')))
                 .Append(" { get; } = new(").Append(index++).AppendLine(");");
         b.AppendLine().Append("    private static readonly ").Append(typeName).Append("[] All = new ").Append(typeName).AppendLine("[]")
             .AppendLine("    {");
-        foreach (var member in d.Members) b.Append("        ").Append(CSharpEmission.Identifier(member.Name.Replace('-', '_'))).AppendLine(",");
+        foreach (var member in d.Members) b.Append("        ").Append(PortableCSharpEmission.Identifier(member.Name.Replace('-', '_'))).AppendLine(",");
         b.AppendLine("    };")
             .Append("    private static readonly global::System.Collections.Generic.IReadOnlyList<").Append(typeName)
             .AppendLine("> AllReadOnly = global::System.Array.AsReadOnly(All);")
@@ -244,7 +247,7 @@ internal static class CSharpCatalogValueEmitter
         {
             TryType(field.Type.Primitive, out var type);
             if (field.Type.Nullable) type += "?";
-            b.Append("    public ").Append(type).Append(' ').Append(CSharpEmission.Identifier(ToPascal(field.Name)))
+            b.Append("    public ").Append(type).Append(' ').Append(PortableCSharpEmission.Identifier(ToPascal(field.Name)))
                 .Append(" => this.IsDefined ? ").Append(TableName(field.Name)).AppendLine("[this.index] : throw Undefined();");
         }
         b.AppendLine("    private static global::System.InvalidOperationException Undefined() => new(\"The catalog value is undefined.\");")
@@ -270,7 +273,7 @@ internal static class CSharpCatalogValueEmitter
                 .Append("            if (global::System.String.Equals(value, Identities[i], global::System.StringComparison.").Append(comparison).AppendLine(")) { result = new(i); return true; }");
             foreach (var (member, i) in d.Members.Select((member, index) => (member, index + 1)))
                 foreach (var alias in member.ParseAliases)
-                    b.Append("            if (global::System.String.Equals(value, ").Append(CSharpEmission.StringLiteral(alias.Value)).Append(", global::System.StringComparison.").Append(comparison).Append(") ) { result = new(").Append(i).AppendLine("); return true; }");
+                    b.Append("            if (global::System.String.Equals(value, ").Append(PortableCSharpEmission.StringLiteral(alias.Value)).Append(", global::System.StringComparison.").Append(comparison).Append(") ) { result = new(").Append(i).AppendLine("); return true; }");
             b.AppendLine("        }");
         }
         else
@@ -298,9 +301,9 @@ internal static class CSharpCatalogValueEmitter
             b.AppendLine("        if (value.Length == 0) return false;");
             foreach (var (member, index) in d.Members.Select((member, index) => (member, index + 1)))
             {
-                b.Append("        if (global::System.String.Equals(value, ").Append(CSharpEmission.StringLiteral(member.Identity)).Append(", global::System.StringComparison.").Append(comparison).Append(")");
+                b.Append("        if (global::System.String.Equals(value, ").Append(PortableCSharpEmission.StringLiteral(member.Identity)).Append(", global::System.StringComparison.").Append(comparison).Append(")");
                 foreach (var alias in member.HistoricalIdentities)
-                    b.Append(" || global::System.String.Equals(value, ").Append(CSharpEmission.StringLiteral(alias.Value)).Append(", global::System.StringComparison.").Append(comparison).Append(')');
+                    b.Append(" || global::System.String.Equals(value, ").Append(PortableCSharpEmission.StringLiteral(alias.Value)).Append(", global::System.StringComparison.").Append(comparison).Append(')');
                 b.Append(") { result = new(").Append(index).AppendLine("); return true; }");
             }
             b.AppendLine("        return false;").AppendLine("    }").AppendLine();
@@ -314,7 +317,7 @@ internal static class CSharpCatalogValueEmitter
             foreach (var (member, index) in d.Members.Select((member, index) => (member, index + 1)))
             foreach (var identity in member.AuthorityIdentities)
             {
-                b.Append("        if (global::System.String.Equals(authority, ").Append(CSharpEmission.StringLiteral(identity.Authority)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(scheme, ").Append(CSharpEmission.StringLiteral(identity.Scheme)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(value, ").Append(CSharpEmission.StringLiteral(identity.Value)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(instance, ").Append(identity.Instance is null ? "null" : CSharpEmission.StringLiteral(identity.Instance)).Append(", global::System.StringComparison.Ordinal)) { result = new(").Append(index).AppendLine("); return true; }");
+                b.Append("        if (global::System.String.Equals(authority, ").Append(PortableCSharpEmission.StringLiteral(identity.Authority)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(scheme, ").Append(PortableCSharpEmission.StringLiteral(identity.Scheme)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(value, ").Append(PortableCSharpEmission.StringLiteral(identity.Value)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(instance, ").Append(identity.Instance is null ? "null" : PortableCSharpEmission.StringLiteral(identity.Instance)).Append(", global::System.StringComparison.Ordinal)) { result = new(").Append(index).AppendLine("); return true; }");
             }
             b.AppendLine("        return false;").AppendLine("    }")
                 .Append("    public static bool TryResolveAuthorityIdentity(string authority, string scheme, string value, out ").Append(typeName).AppendLine(" result) => TryResolveAuthorityIdentity(authority, scheme, value, null, out result);").AppendLine();
@@ -337,9 +340,9 @@ internal static class CSharpCatalogValueEmitter
                 for (var i = 0; i < tokens.Length; i++)
                 {
                     if (i > 0) b.Append(" || ");
-                    b.Append("global::System.String.Equals(value, ").Append(CSharpEmission.StringLiteral(tokens[i])).Append(", global::System.StringComparison.").Append(comparison).Append(')');
+                    b.Append("global::System.String.Equals(value, ").Append(PortableCSharpEmission.StringLiteral(tokens[i])).Append(", global::System.StringComparison.").Append(comparison).Append(')');
                 }
-                b.Append(") matches.Add(").Append(CSharpEmission.Identifier(member.Name.Replace('-', '_'))).AppendLine(");");
+                b.Append(") matches.Add(").Append(PortableCSharpEmission.Identifier(member.Name.Replace('-', '_'))).AppendLine(");");
             }
             b.Append("        return matches.Count == 0 ? global::System.Array.Empty<").Append(typeName).AppendLine(">() : matches.AsReadOnly();")
                 .AppendLine("    }")
@@ -433,20 +436,20 @@ internal static class CSharpCatalogValueEmitter
         using var json = JsonDocument.Parse(raw);
         return type.Primitive switch
         {
-            SemanticPrimitiveKind.String => CSharpEmission.StringLiteral(json.RootElement.GetString()!),
+            SemanticPrimitiveKind.String => PortableCSharpEmission.StringLiteral(json.RootElement.GetString()!),
             SemanticPrimitiveKind.Boolean => json.RootElement.GetBoolean() ? "true" : "false",
             SemanticPrimitiveKind.Int64 => raw + "L",
             SemanticPrimitiveKind.UInt32 => raw + "U",
             SemanticPrimitiveKind.UInt64 => raw + "UL",
-            SemanticPrimitiveKind.Decimal when CSharpEmission.TryNumericLiteral(raw, "decimal", out var literal, out _) => literal,
-            SemanticPrimitiveKind.Guid => "new global::System.Guid(" + CSharpEmission.StringLiteral(json.RootElement.GetString()!) + ")",
+            SemanticPrimitiveKind.Decimal when PortableCSharpEmission.TryNumericLiteral(raw, "decimal", out var literal, out _) => literal,
+            SemanticPrimitiveKind.Guid => "new global::System.Guid(" + PortableCSharpEmission.StringLiteral(json.RootElement.GetString()!) + ")",
             _ => raw,
         };
     }
 
     private static string IdentityLiteral(string value, SemanticPrimitiveKind storage) => storage switch
     {
-        SemanticPrimitiveKind.String => CSharpEmission.StringLiteral(value),
+        SemanticPrimitiveKind.String => PortableCSharpEmission.StringLiteral(value),
         SemanticPrimitiveKind.Int64 => value + "L",
         SemanticPrimitiveKind.UInt32 => value + "U",
         SemanticPrimitiveKind.UInt64 => value + "UL",
@@ -471,7 +474,7 @@ internal static class CSharpCatalogValueEmitter
         SemanticPrimitiveKind.UInt8 => "Byte", SemanticPrimitiveKind.UInt16 => "UInt16", SemanticPrimitiveKind.UInt32 => "UInt32", SemanticPrimitiveKind.UInt64 => "UInt64", _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
-    private static string TableName(string name) => "Metadata_" + CSharpEmission.Identifier(ToPascal(name));
+    private static string TableName(string name) => "Metadata_" + PortableCSharpEmission.Identifier(ToPascal(name));
     private static string ToPascal(string value) => value.Length == 0 ? value : char.ToUpperInvariant(value[0]) + value.Substring(1);
     private static string Escape(string value) => value.Replace("~", "~0").Replace("/", "~1");
 }

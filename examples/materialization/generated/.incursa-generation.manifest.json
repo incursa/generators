@@ -1,0 +1,76 @@
+{
+  "Version": 2,
+  "EngineVersion": "2.0",
+  "SchemaVersion": "2.0",
+  "IrVersion": "2.0",
+  "BackendId": "csharp.portable",
+  "BackendVersion": "2.0",
+  "InputHash": "73907f950d4f594531d0e7e4d387763a60d8b7589be2da3890851d147a939dce",
+  "SemanticHash": "d55e0b17da34ddaf714ca1dde6a05a9e6d2d7f622a94b913cf82bea11ea43fe4",
+  "OutputHash": "9b554f82a7f26c43f4dbf2c31f07ada932611729770146baa8edde9b2d8d6d60",
+  "SelectedScope": [
+    "PortableCode.catalog.json",
+    "PortablePair.composite.json",
+    "PortableValue.atomic.json"
+  ],
+  "Inputs": [
+    {
+      "Path": "PortableCode.catalog.json",
+      "ContentHash": "a1c802ea3f4f49d99ddb7d37c05f3271853cd23b121146dd4f29df2a16b41077"
+    },
+    {
+      "Path": "PortablePair.composite.json",
+      "ContentHash": "1c374a878eb54cf83cce866e660262e5702e579a11739149b5754a1649087a0e"
+    },
+    {
+      "Path": "PortableValue.atomic.json",
+      "ContentHash": "b20280434f9d87c6c24c45ee0fb808390574e146d027b9558842a3ec728c1df7"
+    }
+  ],
+  "Definitions": [
+    {
+      "Id": "Examples.PortableCode",
+      "Family": "catalog",
+      "SourcePath": "PortableCode.catalog.json",
+      "Profile": "catalog.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "78fc674f789de05f740866037a54d4adc1919c6426e3da4840276eb2b9c0f418"
+    },
+    {
+      "Id": "Examples.PortablePair",
+      "Family": "composite",
+      "SourcePath": "PortablePair.composite.json",
+      "Profile": "composite.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "2fa297a510560996a348d0bb1419fe94da12297dd2129c2184fc717c66ec5e81"
+    },
+    {
+      "Id": "Examples.PortableValue",
+      "Family": "atomic",
+      "SourcePath": "PortableValue.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "5bbdd490fb7ca4fee1c40181d49f6cda241230d77871ba94d0d746d72466bbc7"
+    }
+  ],
+  "Artifacts": [
+    {
+      "Path": "Examples/PortableCode.catalog.g.cs",
+      "Kind": "source",
+      "ContentHash": "b117a55020fd55d290aa898dcb4702d55ce96b379919d222a4ccddc6aedf0777",
+      "DefinitionId": "Examples.PortableCode"
+    },
+    {
+      "Path": "Examples/PortablePair.composite.g.cs",
+      "Kind": "source",
+      "ContentHash": "a21171698d84a90502f7c641d1f84ae038673d5ee9935191a219aa328fda1e74",
+      "DefinitionId": "Examples.PortablePair"
+    },
+    {
+      "Path": "Examples/PortableValue.atomic.g.cs",
+      "Kind": "source",
+      "ContentHash": "ff783220edd8ae867b1499574f47915066b3158c0accbd1e4aed41382f8eda92",
+      "DefinitionId": "Examples.PortableValue"
+    }
+  ]
+}
