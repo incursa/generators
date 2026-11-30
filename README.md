@@ -14,6 +14,7 @@ Start here for the new tool:
 - [`docs/generator-v2-cli.md`](docs/generator-v2-cli.md)
 - [`docs/generator-v2-materialization.md`](docs/generator-v2-materialization.md)
 - [`docs/reference-data-readiness-fixtures.md`](docs/reference-data-readiness-fixtures.md)
+- [`docs/architecture/generator-v2-quantity-semantics.md`](docs/architecture/generator-v2-quantity-semantics.md)
 - [`docs/testing-operating-model.md`](/C:/src/incursa/generators/docs/testing-operating-model.md)
 - [`docs/nuget-releases.md`](docs/nuget-releases.md)
 - [`examples/AppDefinitions/app-definitions.json`](/C:/src/incursa/generators/examples/AppDefinitions/app-definitions.json)

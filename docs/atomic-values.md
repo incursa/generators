@@ -50,4 +50,6 @@ String normalization is bounded to trim, invariant case conversion, and Unicode 
 
 Capability overrides may remove APIs or select implicit storage conversions. Unsupported arithmetic, generic math, span formatting, framework integrations, transforms, or numeric policies fail backend negotiation with `GENV2403`; the backend never silently emits weaker semantics. Core output uses only the supported .NET runtime/BCL and `System.Text.Json`.
 
+Numeric atomic definitions may declare a portable `quantity` contract. It records a semantic kind, a dimension vector of nonzero integer or reduced-rational exponents, and directional compatibility with other kinds. This metadata validates fixed and affine transform relationships but does not add fields to generated values or make the generator a source of unit/currency facts. See [quantity dimensions and semantic kinds](architecture/generator-v2-quantity-semantics.md).
+
 Definition order and generated layout are not persistence contracts. Canonical formatted scalar content is the persistence identity.

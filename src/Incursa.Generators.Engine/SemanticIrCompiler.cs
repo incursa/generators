@@ -47,7 +47,7 @@ public sealed class SemanticIrCompiler
         foreach (var property in document.Family switch
         {
             PortableDefinitionFamily.Catalog => new[] { "openness", "defaultBehavior", "storage", "parsing", "metadata", "values" },
-            PortableDefinitionFamily.Atomic => new[] { "storage", "defaultBehavior", "defaultValue", "normalization", "validation", "transforms" },
+            PortableDefinitionFamily.Atomic => new[] { "storage", "defaultBehavior", "defaultValue", "normalization", "validation", "transforms", "quantity" },
             PortableDefinitionFamily.Composite => new[] { "parts", "encoding" },
             _ => Array.Empty<string>(),
         }) known.Add(property);
@@ -90,6 +90,7 @@ public sealed class SemanticIrCompiler
             members,
             parts: Array.Empty<SemanticCompositePart>(),
             encoding: null,
+            quantity: null,
             transforms: Array.Empty<SemanticTransform>(),
             ParseSources(document, root, "/sources"));
     }
@@ -107,6 +108,9 @@ public sealed class SemanticIrCompiler
         ValidateNormalization(document, storage, normalization, diagnostics);
         var validation = ParseValidation(document, root, diagnostics);
         var transforms = ParseTransforms(document, root, diagnostics);
+        var quantity = ParseQuantity(document, root, diagnostics);
+        if (quantity is not null && !IsNumeric(storage))
+            Add(diagnostics, "GENV2324", "Quantity semantics require numeric atomic storage.", document, "/quantity");
         var defaultBehavior = GetString(root, "defaultBehavior", "invalid");
         var explicitDefaultValue = OptionalString(root, "defaultValue");
         if (string.Equals(defaultBehavior, "explicit", StringComparison.Ordinal) && explicitDefaultValue is null)
@@ -133,6 +137,7 @@ public sealed class SemanticIrCompiler
             members: Array.Empty<SemanticCatalogMember>(),
             parts: Array.Empty<SemanticCompositePart>(),
             encoding: null,
+            quantity,
             transforms,
             ParseSources(document, root, "/sources"));
     }
@@ -161,6 +166,7 @@ public sealed class SemanticIrCompiler
             members: Array.Empty<SemanticCatalogMember>(),
             parts,
             encoding,
+            quantity: null,
             transforms: Array.Empty<SemanticTransform>(),
             ParseSources(document, root, "/sources"));
     }
@@ -178,6 +184,7 @@ public sealed class SemanticIrCompiler
         IEnumerable<SemanticCatalogMember> members,
         IEnumerable<SemanticCompositePart> parts,
         SemanticCompositeEncoding? encoding,
+        SemanticQuantityContract? quantity,
         IEnumerable<SemanticTransform> transforms,
         IEnumerable<SemanticSourceReference> sources)
     {
@@ -195,6 +202,7 @@ public sealed class SemanticIrCompiler
             members,
             parts,
             encoding,
+            quantity,
             transforms,
             sources,
             document.Capabilities,
@@ -214,6 +222,7 @@ public sealed class SemanticIrCompiler
             definition.Members,
             definition.Parts,
             definition.Encoding,
+            definition.Quantity,
             definition.Transforms,
             definition.Sources,
             definition.Capabilities,
@@ -638,6 +647,59 @@ public sealed class SemanticIrCompiler
         }
 
         return result;
+    }
+
+    private static SemanticQuantityContract? ParseQuantity(
+        PortableDefinitionDocument document,
+        JsonElement root,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (!root.TryGetProperty("quantity", out var quantity)) return null;
+        if (quantity.ValueKind != JsonValueKind.Object)
+        {
+            Add(diagnostics, "GENV2324", "'quantity' must be an object.", document, "/quantity");
+            return null;
+        }
+
+        ValidateObjectProperties(document, quantity, new[] { "kind", "dimension", "compatibleKinds" }, "/quantity", "quantity", "GENV2324", diagnostics);
+        var kind = RequiredString(document, quantity, "kind", "/quantity", diagnostics);
+        if (!quantity.TryGetProperty("dimension", out var dimension) || dimension.ValueKind != JsonValueKind.Object)
+        {
+            Add(diagnostics, "GENV2324", "Quantity requires a non-empty 'dimension' object.", document, "/quantity/dimension");
+            return null;
+        }
+
+        var components = new SortedDictionary<string, SemanticDimensionExponent>(StringComparer.Ordinal);
+        foreach (var property in dimension.EnumerateObject())
+        {
+            var pointer = $"/quantity/dimension/{EscapePointer(property.Name)}";
+            var number = ParseExactNumber(document, property.Value, pointer, diagnostics);
+            if (number is null) continue;
+            if (number.Kind == SemanticExactNumberKind.Integer && !string.Equals(number.Value, "0", StringComparison.Ordinal))
+            {
+                components[property.Name] = new SemanticDimensionExponent(number.Value!, "1");
+            }
+            else if (number.Kind == SemanticExactNumberKind.Rational && !string.Equals(number.Numerator, "0", StringComparison.Ordinal))
+            {
+                components[property.Name] = new SemanticDimensionExponent(number.Numerator!, number.Denominator!);
+            }
+            else
+            {
+                Add(diagnostics, "GENV2324", "Dimension exponents must be non-zero integers or reduced rational numbers.", document, pointer);
+            }
+        }
+
+        if (components.Count == 0)
+        {
+            Add(diagnostics, "GENV2324", "Quantity dimension must contain at least one non-zero component.", document, "/quantity/dimension");
+        }
+
+        var compatible = ParseStringArray(quantity, "compatibleKinds").OrderBy(static item => item, StringComparer.Ordinal).ToArray();
+        if (compatible.Distinct(StringComparer.Ordinal).Count() != compatible.Length)
+            Add(diagnostics, "GENV2324", "Quantity compatible kinds must be unique.", document, "/quantity/compatibleKinds");
+        if (kind is not null && compatible.Contains(kind, StringComparer.Ordinal))
+            Add(diagnostics, "GENV2324", "A quantity kind is always compatible with itself and must not list itself explicitly.", document, "/quantity/compatibleKinds");
+        return kind is null ? null : new SemanticQuantityContract(kind, components, compatible, document.Locations.Find("/quantity"));
     }
 
     private static SemanticTransform? ParseTransform(
@@ -1435,9 +1497,69 @@ public sealed class SemanticIrCompiler
                         transform.Source,
                         new[] { target.Locations.Find("/storage") }));
                 }
+                else if (transform.Kind is SemanticTransformKind.Fixed or SemanticTransformKind.Affine)
+                {
+                    ValidateQuantityTransform(definition, target, transform, diagnostics);
+                }
             }
         }
     }
+
+    private static void ValidateQuantityTransform(
+        SemanticIrDefinition source,
+        SemanticIrDefinition target,
+        SemanticTransform transform,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (source.Quantity is null && target.Quantity is null) return;
+        if (source.Quantity is null || target.Quantity is null)
+        {
+            diagnostics.Add(new GenerationDiagnostic(
+                "GENV2325",
+                GenerationDiagnosticSeverity.Error,
+                $"Transform '{transform.Name}' cannot mix quantity-aware and quantity-unaware definitions.",
+                transform.Source,
+                new[] { target.Locations.Find("/quantity") }));
+            return;
+        }
+
+        if (!DimensionsEqual(source.Quantity.Dimension, target.Quantity.Dimension))
+        {
+            diagnostics.Add(new GenerationDiagnostic(
+                "GENV2325",
+                GenerationDiagnosticSeverity.Error,
+                $"Transform '{transform.Name}' requires identical source and target dimensions.",
+                transform.Source,
+                new[] { target.Quantity.Source }));
+            return;
+        }
+
+        var forward = string.Equals(source.Quantity.Kind, target.Quantity.Kind, StringComparison.Ordinal)
+            || source.Quantity.CompatibleKinds.Contains(target.Quantity.Kind, StringComparer.Ordinal);
+        var reverse = string.Equals(source.Quantity.Kind, target.Quantity.Kind, StringComparison.Ordinal)
+            || target.Quantity.CompatibleKinds.Contains(source.Quantity.Kind, StringComparer.Ordinal);
+        var permitted = transform.Direction switch
+        {
+            "sourceToTarget" => forward,
+            "targetToSource" => reverse,
+            "bidirectional" => forward && reverse,
+            _ => false,
+        };
+        if (!permitted)
+        {
+            diagnostics.Add(new GenerationDiagnostic(
+                "GENV2325",
+                GenerationDiagnosticSeverity.Error,
+                $"Transform '{transform.Name}' is not permitted between quantity kinds '{source.Quantity.Kind}' and '{target.Quantity.Kind}' for direction '{transform.Direction}'.",
+                transform.Source,
+                new[] { target.Quantity.Source }));
+        }
+    }
+
+    private static bool DimensionsEqual(
+        IReadOnlyDictionary<string, SemanticDimensionExponent> left,
+        IReadOnlyDictionary<string, SemanticDimensionExponent> right) =>
+        left.Count == right.Count && left.All(item => right.TryGetValue(item.Key, out var value) && item.Value == value);
 
     private static bool IsNumeric(SemanticTypeReference? type) => type?.Primitive is SemanticPrimitiveKind.Int8
         or SemanticPrimitiveKind.Int16

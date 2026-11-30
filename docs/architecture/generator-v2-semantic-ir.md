@@ -38,7 +38,7 @@ Canonical catalog identities and canonical composite encodings are persistence i
 - atomic storage, validation rules, and the optional canonical explicit-default value; and
 - ordered composite parts plus delimiter, escaping, version, and maximum-length intent.
 
-Reusable `SemanticExactNumber`, `SemanticNumericInterval`, and `SemanticTransform` contracts model arbitrary integers, exact decimals, reduced rationals, approximate values with explicit precision/error metadata, fixed/affine/external transforms, direction, exactness, overflow, rounding, inverse/composition permissions, and context requirements. Atomic transform declarations are validated as relationships between numeric generated definitions. See `generator-v2-exact-numbers-and-transforms.md`; these contracts do not introduce units or currencies as Generator concepts.
+Reusable `SemanticExactNumber`, `SemanticNumericInterval`, and `SemanticTransform` contracts model arbitrary integers, exact decimals, reduced rationals, approximate values with explicit precision/error metadata, fixed/affine/external transforms, direction, exactness, overflow, rounding, inverse/composition permissions, and context requirements. `SemanticQuantityContract` adds an optional language-neutral dimension vector, semantic kind, and directional kind compatibility to numeric atomic definitions. Atomic transform declarations are validated as relationships between numeric generated definitions. See `generator-v2-exact-numbers-and-transforms.md` and `generator-v2-quantity-semantics.md`; these contracts do not introduce units or currencies as Generator concepts.
 
 No IR contract contains a namespace, CLR reflection type, Roslyn symbol, C# attribute/expression, Java/TypeScript type name, SQL type, import, or executable transform.
 
@@ -75,6 +75,8 @@ Semantic diagnostics:
 | `GENV2320` | Catalog storage or a member identity is incompatible with the bounded catalog identity contract. |
 | `GENV2321` | Catalog parse, historical, or authority identity roles are malformed or ambiguous. |
 | `GENV2322` | A catalog declares multiple explicit unknown members. |
+| `GENV2324` | A quantity contract is malformed, empty, noncanonical, or used with nonnumeric storage. |
+| `GENV2325` | A fixed or affine transform violates quantity dimension or semantic-kind compatibility. |
 
 Backend negotiation diagnostics:
 
@@ -101,4 +103,4 @@ The conformance fixture runs representative catalog, atomic, and composite defin
 
 The IR preserves authority-qualified identity, aliases and ambiguity, deprecation/replacement history, provenance, exact numeric bounds, capability requirements, and source locations needed by a future ReferenceData adapter. Generators owns these reusable contracts, validation, negotiation, and lowering.
 
-ReferenceData continues to own standards data, quantities, dimensions, units, currencies, source acquisition and licensing, source-specific normalization, domain crosswalks, authority precedence, and conversion facts. This repository contains only synthetic proving definitions and performs no network or catalog acquisition.
+ReferenceData continues to own standards data, dimension and semantic-kind vocabularies, units, currencies, source acquisition and licensing, source-specific normalization, domain crosswalks, authority precedence, compatibility declarations, and conversion facts. Generator v2 owns only the generic quantity contract and validation mechanics. This repository contains only synthetic proving definitions and performs no network or catalog acquisition.

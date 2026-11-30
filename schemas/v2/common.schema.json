@@ -121,6 +121,25 @@
       },
       "anyOf": [{ "required": ["minimum"] }, { "required": ["maximum"] }]
     },
+    "dimensionExponent": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["kind", "value"], "properties": { "kind": { "const": "integer" }, "value": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "numerator", "denominator"], "properties": { "kind": { "const": "rational" }, "numerator": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" }, "denominator": { "type": "string", "pattern": "^[1-9][0-9]*$" } } }
+      ]
+    },
+    "quantity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "dimension"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/identifier" },
+        "dimension": {
+          "type": "object", "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/identifier" },
+          "additionalProperties": { "$ref": "#/$defs/dimensionExponent" }
+        },
+        "compatibleKinds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } }
+      }
+    },
     "transform": {
       "oneOf": [
         {

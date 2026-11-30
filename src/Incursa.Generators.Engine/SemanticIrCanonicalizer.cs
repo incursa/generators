@@ -27,6 +27,7 @@ internal static class SemanticIrCanonicalizer
             writer.WriteEndObject();
             WriteParts(writer, definition.Parts);
             WriteEncoding(writer, definition.Encoding);
+            if (definition.Quantity is not null) WriteQuantity(writer, definition.Quantity);
             WriteSources(writer, "sources", definition.Sources);
             writer.WritePropertyName("storage");
             WriteType(writer, definition.Storage);
@@ -144,6 +145,37 @@ internal static class SemanticIrCanonicalizer
             else WriteExactNumber(writer, rule.ExactNumber);
         }
 
+        writer.WriteEndObject();
+    }
+
+    private static void WriteQuantity(Utf8JsonWriter writer, SemanticQuantityContract quantity)
+    {
+        writer.WritePropertyName("quantity");
+        writer.WriteStartObject();
+        writer.WriteStartArray("compatibleKinds");
+        foreach (var compatible in quantity.CompatibleKinds.OrderBy(static item => item, StringComparer.Ordinal)) writer.WriteStringValue(compatible);
+        writer.WriteEndArray();
+        writer.WriteStartObject("dimension");
+        foreach (var component in quantity.Dimension.OrderBy(static item => item.Key, StringComparer.Ordinal))
+        {
+            writer.WriteStartObject(component.Key);
+            if (string.Equals(component.Value.Denominator, "1", StringComparison.Ordinal))
+            {
+                writer.WriteString("kind", "integer");
+                writer.WriteString("value", component.Value.Numerator);
+            }
+            else
+            {
+                writer.WriteString("denominator", component.Value.Denominator);
+                writer.WriteString("kind", "rational");
+                writer.WriteString("numerator", component.Value.Numerator);
+            }
+
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndObject();
+        writer.WriteString("kind", quantity.Kind);
         writer.WriteEndObject();
     }
 
