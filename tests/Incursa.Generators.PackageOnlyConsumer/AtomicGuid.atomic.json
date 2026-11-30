@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Incursa.Generators.PackageOnlyConsumer.AtomicGuid",
+  "storage": "guid",
+  "defaultBehavior": "invalid"
+}

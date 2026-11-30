@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     <CompilerGeneratedFilesOutputPath>obj/Generated</CompilerGeneratedFilesOutputPath>
     <GeneratorPackageVersion Condition="'$(GeneratorPackageVersion)' == ''">0.0.0-local</GeneratorPackageVersion>
@@ -14,5 +15,8 @@
                       Version="$(GeneratorPackageVersion)"
                       IncludeAssets="analyzers;build;buildTransitive;contentFiles"
                       PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(EnableAnalyzerProbe)' != 'true'">
+    <Compile Remove="AnalyzerProbe.cs" />
   </ItemGroup>
 </Project>

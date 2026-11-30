@@ -1,0 +1,9 @@
+{
+  "name": "LegacyRank",
+  "namespace": "Incursa.Generators.PackageOnlyConsumer",
+  "type": "int",
+  "values": {
+    "Low": { "value": 1, "display": "Low" },
+    "High": { "value": 2, "display": "High" }
+  }
+}

@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GeneratorPackageVersion Condition="'$(GeneratorPackageVersion)' == ''">0.0.0-local</GeneratorPackageVersion>
     <IncursaGenerateValueConverters>true</IncursaGenerateValueConverters>
     <IncursaEnableFluentValidationIntegration>true</IncursaEnableFluentValidationIntegration>
