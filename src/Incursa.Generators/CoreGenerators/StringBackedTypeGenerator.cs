@@ -93,6 +93,8 @@ public readonly partial record struct {{relatedClass.Name}}
           IEquatable<{{relatedClass.Name}}>,
           IParsable<{{relatedClass.Name}}>
 {
+    private readonly string? value;
+
     private {{relatedClass.Name}}(string value)
     {
         if (value is null)
@@ -104,11 +106,13 @@ public readonly partial record struct {{relatedClass.Name}}
         {
             throw new ArgumentException("Value cannot be empty or whitespace.", nameof(value));
         }
-        this.Value = value;
+        this.value = value;
 {{constructorInit}}
     }
 
-    public string Value { get; init; }{{additionalProperties}}
+    public bool IsDefined => this.value is not null;
+
+    public string Value => this.value ?? throw new InvalidOperationException("The value is undefined.");{{additionalProperties}}
 
     {{processValueSignature}}
 
@@ -118,22 +122,24 @@ public readonly partial record struct {{relatedClass.Name}}
 
     public bool Equals({{relatedClass.Name}} other)
     {
-        return string.Equals(this.Value, other.Value);
+        return StringComparer.Ordinal.Equals(this.value, other.value);
     }
 
     public override int GetHashCode()
     {
-        return this.Value?.GetHashCode() ?? 0;
+        return this.value is null ? 0 : StringComparer.Ordinal.GetHashCode(this.value);
     }
 
     public int CompareTo({{relatedClass.Name}} other)
     {
-        return string.Compare(this.Value, other.Value);
+        return StringComparer.Ordinal.Compare(this.value, other.value);
     }
 
     public int CompareTo(object? obj)
     {
-        return obj is {{relatedClass.Name}} id ? this.Value.CompareTo(id.Value) : this.Value.CompareTo(obj);
+        if (obj is null) return 1;
+        if (obj is not {{relatedClass.Name}} id) throw new ArgumentException("Object must be a {{relatedClass.Name}}.", nameof(obj));
+        return this.CompareTo(id);
     }
 
     public static bool operator <({{relatedClass.Name}} left, {{relatedClass.Name}} right) => left.CompareTo(right) < 0;
@@ -273,10 +279,10 @@ public readonly partial record struct {{relatedClass.Name}}
         {
             if (value is string s)
             {
-                return {{relatedClass.Name}}.TryParse(s) ?? default;
+                return {{relatedClass.Name}}.TryParse(s) ?? throw new FormatException($"'{s}' is not a valid {{relatedClass.Name}}.");
             }
 
-            return base.ConvertFrom(context, culture, value) ?? default;
+            return base.ConvertFrom(context, culture, value);
         }
 
         public override object? ConvertTo(ITypeDescriptorContext? context, CultureInfo? culture, object? value, Type destinationType)
@@ -339,14 +345,18 @@ public readonly partial record struct {{relatedClass.Name}}
     public const string ExactRegexString = $"^{RegexString}$";
     public static Regex ValidationRegex = new Regex(ExactRegexString, RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(1000));
 
+    private readonly string? value;
+
     public {{relatedClass.Name}}(string value)
     {
         ValidateValueOrThrow(value);
-        this.Value = value;
+        this.value = value;
 {{constructorInit}}
     }
 
-    public string Value { get; init; }{{additionalProperties}}
+    public bool IsDefined => this.value is not null;
+
+    public string Value => this.value ?? throw new InvalidOperationException("The value is undefined.");{{additionalProperties}}
 
     {{processValueSignature}}
 
@@ -374,22 +384,24 @@ public readonly partial record struct {{relatedClass.Name}}
 
     public bool Equals({{relatedClass.Name}} other)
     {
-        return this.Value.Equals(other.Value);
+        return StringComparer.Ordinal.Equals(this.value, other.value);
     }
 
     public override int GetHashCode()
     {
-        return this.Value.GetHashCode();
+        return this.value is null ? 0 : StringComparer.Ordinal.GetHashCode(this.value);
     }
 
     public int CompareTo({{relatedClass.Name}} other)
     {
-        return this.Value.CompareTo(other.Value);
+        return StringComparer.Ordinal.Compare(this.value, other.value);
     }
 
     public int CompareTo(object? obj)
     {
-        return obj is {{relatedClass.Name}} id ? this.Value.CompareTo(id.Value) : this.Value.CompareTo(obj);
+        if (obj is null) return 1;
+        if (obj is not {{relatedClass.Name}} id) throw new ArgumentException("Object must be a {{relatedClass.Name}}.", nameof(obj));
+        return this.CompareTo(id);
     }
 
     public static bool operator <({{relatedClass.Name}} left, {{relatedClass.Name}} right) => left.CompareTo(right) < 0;
@@ -500,10 +512,10 @@ public readonly partial record struct {{relatedClass.Name}}
         {
             if (value is string s)
             {
-                return new {{relatedClass.Name}}(s);
+                return {{relatedClass.Name}}.TryParse(s) ?? throw new FormatException($"'{s}' is not a valid {{relatedClass.Name}}.");
             }
 
-            return base.ConvertFrom(context, culture, value) ?? default;
+            return base.ConvertFrom(context, culture, value);
         }
 
         public override object? ConvertTo(ITypeDescriptorContext? context, CultureInfo? culture, object? value, Type destinationType)
@@ -565,14 +577,18 @@ public readonly partial record struct {{relatedClass.Name}}
     public const string ExactRegexString = $"^{{{relatedClass.RegexConstName}}}$";
     public static Regex ValidationRegex = new Regex(ExactRegexString, RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(1000));
 
+    private readonly string? value;
+
     public {{relatedClass.Name}}(string value)
     {
         ValidateValueOrThrow(value);
-        this.Value = value;
+        this.value = value;
 {{constructorInit}}
     }
 
-    public string Value { get; init; }{{additionalProperties}}
+    public bool IsDefined => this.value is not null;
+
+    public string Value => this.value ?? throw new InvalidOperationException("The value is undefined.");{{additionalProperties}}
 
     {{processValueSignature}}
 
@@ -600,22 +616,24 @@ public readonly partial record struct {{relatedClass.Name}}
 
     public bool Equals({{relatedClass.Name}} other)
     {
-        return this.Value.Equals(other.Value);
+        return StringComparer.Ordinal.Equals(this.value, other.value);
     }
 
     public override int GetHashCode()
     {
-        return this.Value.GetHashCode();
+        return this.value is null ? 0 : StringComparer.Ordinal.GetHashCode(this.value);
     }
 
     public int CompareTo({{relatedClass.Name}} other)
     {
-        return this.Value.CompareTo(other.Value);
+        return StringComparer.Ordinal.Compare(this.value, other.value);
     }
 
     public int CompareTo(object? obj)
     {
-        return obj is {{relatedClass.Name}} id ? this.Value.CompareTo(id.Value) : this.Value.CompareTo(obj);
+        if (obj is null) return 1;
+        if (obj is not {{relatedClass.Name}} id) throw new ArgumentException("Object must be a {{relatedClass.Name}}.", nameof(obj));
+        return this.CompareTo(id);
     }
 
     public static bool operator <({{relatedClass.Name}} left, {{relatedClass.Name}} right) => left.CompareTo(right) < 0;
@@ -726,10 +744,10 @@ public readonly partial record struct {{relatedClass.Name}}
         {
             if (value is string s)
             {
-                return new {{relatedClass.Name}}(s);
+                return {{relatedClass.Name}}.TryParse(s) ?? throw new FormatException($"'{s}' is not a valid {{relatedClass.Name}}.");
             }
 
-            return base.ConvertFrom(context, culture, value) ?? default;
+            return base.ConvertFrom(context, culture, value);
         }
 
         public override object? ConvertTo(ITypeDescriptorContext? context, CultureInfo? culture, object? value, Type destinationType)

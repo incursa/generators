@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://incursa.com/schemas/string-backed-type.schema.json",
   "title": "String Backed Type",
-  "description": "Schema for Incursa string-backed value types (.string.json)",
+  "description": "Schema for open Incursa string-backed value types (.string.json). The default struct value is invalid; accepted strings are canonical persisted identities.",
   "type": "object",
   "required": ["name", "namespace"],
   "properties": {
