@@ -1,0 +1,9 @@
+{
+  "$schema": "../../schemas/v2/atomic.schema.json",
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "example.positive-length",
+  "storage": "decimal",
+  "defaultBehavior": "invalid",
+  "validation": { "minimum": { "kind": "decimal", "coefficient": "0", "scale": 0 } }
+}

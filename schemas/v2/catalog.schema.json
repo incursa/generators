@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.incursa.com/generator/v2/catalog.schema.json",
+  "title": "Incursa Generator v2 rich catalog definition",
+  "type": "object", "additionalProperties": false,
+  "required": ["schemaVersion", "family", "id", "values"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "family": { "const": "catalog" },
+    "id": { "$ref": "common.schema.json#/$defs/identifier" },
+    "openness": { "enum": ["closed", "open"], "default": "closed" },
+    "defaultBehavior": { "enum": ["invalid", "firstDeclared", "explicit"], "default": "invalid" },
+    "parsing": { "type": "object", "additionalProperties": false, "properties": { "comparison": { "enum": ["ordinal", "ordinalIgnoreCase"] }, "trim": { "type": "boolean" } } },
+    "metadata": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": false, "required": ["type"], "properties": { "type": { "$ref": "common.schema.json#/$defs/semanticType" }, "required": { "type": "boolean" } } } },
+    "values": {
+      "type": "object", "minProperties": 1,
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["identity"],
+        "properties": {
+          "identity": { "$ref": "common.schema.json#/$defs/canonicalIdentity" },
+          "display": { "type": "string" },
+          "aliases": { "type": "array", "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/canonicalIdentity" } },
+          "authorityIdentities": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/authorityIdentity" } },
+          "deprecated": { "type": "boolean" },
+          "replacedBy": { "$ref": "common.schema.json#/$defs/canonicalIdentity" },
+          "properties": { "type": "object" },
+          "sources": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/sourceReference" } }
+        }
+      }
+    },
+    "profiles": { "type": "array", "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/identifier" } }
+  }
+}
