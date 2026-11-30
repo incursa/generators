@@ -66,6 +66,8 @@ See [Generator v2 materialized C#](generator-v2-materialization.md) for determin
 
 See [ReferenceData-readiness fixtures](reference-data-readiness-fixtures.md) for the synthetic cross-delivery proving slice and its explicit numeric-transform capability boundary.
 
+See [quantity dimensions and semantic kinds](architecture/generator-v2-quantity-semantics.md) for language-neutral dimensional contracts, directional kind compatibility, and the ReferenceData ownership boundary.
+
 See [Generated value semantics](value-semantics.md) for the legacy closed-catalog and open-value profiles, invalid/default behavior, conversion rules, and persistence identities shared by the current C# generators.
 
 ## Quick Start (Package)

@@ -128,6 +128,14 @@ public sealed record SemanticNumericInterval(
     bool MaximumInclusive,
     SourceLocation Source);
 
+public sealed record SemanticDimensionExponent(string Numerator, string Denominator);
+
+public sealed record SemanticQuantityContract(
+    string Kind,
+    IReadOnlyDictionary<string, SemanticDimensionExponent> Dimension,
+    IReadOnlyList<string> CompatibleKinds,
+    SourceLocation Source);
+
 public enum SemanticTransformKind
 {
     Fixed,
@@ -169,6 +177,7 @@ public sealed class SemanticIrDefinition : IEquatable<SemanticIrDefinition>
         IEnumerable<SemanticCatalogMember> members,
         IEnumerable<SemanticCompositePart> parts,
         SemanticCompositeEncoding? encoding,
+        SemanticQuantityContract? quantity,
         IEnumerable<SemanticTransform> transforms,
         IEnumerable<SemanticSourceReference> sources,
         ResolvedCapabilityProfile capabilities,
@@ -188,6 +197,7 @@ public sealed class SemanticIrDefinition : IEquatable<SemanticIrDefinition>
         Members = members.OrderBy(static item => item.Name, StringComparer.Ordinal).ToArray();
         Parts = parts.ToArray();
         Encoding = encoding;
+        Quantity = quantity;
         Transforms = transforms.OrderBy(static item => item.Name, StringComparer.Ordinal).ToArray();
         Sources = sources.OrderBy(static item => item.SourceId, StringComparer.Ordinal).ThenBy(static item => item.RecordId, StringComparer.Ordinal).ToArray();
         Capabilities = capabilities;
@@ -220,6 +230,8 @@ public sealed class SemanticIrDefinition : IEquatable<SemanticIrDefinition>
     public IReadOnlyList<SemanticCompositePart> Parts { get; }
 
     public SemanticCompositeEncoding? Encoding { get; }
+
+    public SemanticQuantityContract? Quantity { get; }
 
     public IReadOnlyList<SemanticTransform> Transforms { get; }
 

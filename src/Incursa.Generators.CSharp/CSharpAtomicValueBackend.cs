@@ -80,6 +80,9 @@ public sealed class CSharpAtomicValueBackend : SemanticIrBackend
             "value.serialization.propertyNames",
             "value.integrations.json",
             "value.numeric.overflow.checked",
+            "value.quantity.dimensions",
+            "value.quantity.kinds",
+            "value.quantity.compatibility",
         };
         var mappings = new Dictionary<SemanticPrimitiveKind, string>
         {

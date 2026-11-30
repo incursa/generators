@@ -28,6 +28,21 @@ public static class SemanticBackendNegotiator
             ValidateTypes(definition, profile, diagnostics);
             ValidateNumericLimits(definition, profile, diagnostics);
             ValidateNumericCapabilities(definition, profile, diagnostics);
+            if (definition.Quantity is not null)
+            {
+                foreach (var capability in new[] { "value.quantity.dimensions", "value.quantity.kinds", "value.quantity.compatibility" })
+                {
+                    if (!profile.Capabilities.Supports(capability))
+                    {
+                        diagnostics.Add(new GenerationDiagnostic(
+                            "GENV2403",
+                            GenerationDiagnosticSeverity.Error,
+                            $"Backend '{profile.Capabilities.BackendId}' does not support required semantic capability '{capability}'.",
+                            definition.Quantity.Source));
+                    }
+                }
+            }
+
             foreach (var capability in definition.Capabilities.GetRequiredBackendCapabilities())
             {
                 if (!profile.Capabilities.Supports(capability))

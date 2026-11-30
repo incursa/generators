@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Examples.SpatialLength",
+  "storage": "decimal",
+  "quantity": {
+    "kind": "spatial.length",
+    "dimension": {
+      "space": { "kind": "integer", "value": "1" }
+    },
+    "compatibleKinds": ["spatial.distance"]
+  }
+}
