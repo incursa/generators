@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Conformance.SpatialDistance",
+  "storage": "decimal",
+  "quantity": {
+    "kind": "spatial.distance",
+    "dimension": { "space": { "kind": "integer", "value": "1" } },
+    "compatibleKinds": ["spatial.length"]
+  }
+}

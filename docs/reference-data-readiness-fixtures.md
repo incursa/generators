@@ -16,3 +16,5 @@ The exact-number proving fixture separately preserves reduced rational values, e
 Length and area are deliberately separate generated types. The fixture proves type-level incompatibility but does not claim a dimension algebra or authorize implicit conversions. Quantity dimensions, kinds, and conversion compatibility require an explicit reusable semantic contract before ReferenceData can depend on them; they must not be inferred from type names or standards data.
 
 Canonical string identities are persistence contracts. Generated indexes, definition ordering, and backend-specific names are not persistence contracts.
+
+The executable C#/JavaScript comparison and its backend-neutral oracle are documented in [Generator v2 cross-backend conformance](generator-v2-cross-backend-conformance.md).

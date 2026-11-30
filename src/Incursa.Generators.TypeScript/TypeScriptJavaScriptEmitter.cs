@@ -484,7 +484,7 @@ internal static class TypeScriptJavaScriptEmitter
                 {
                     if (string.Equals(rule.Name, "minLength", StringComparison.Ordinal)) js.Append("  if ([...value].length < ").Append(rule.CanonicalValue).AppendLine(") throw new RangeError(\"String is too short.\");");
                     else if (string.Equals(rule.Name, "maxLength", StringComparison.Ordinal)) js.Append("  if ([...value].length > ").Append(rule.CanonicalValue).AppendLine(") throw new RangeError(\"String is too long.\");");
-                    else if (string.Equals(rule.Name, "pattern", StringComparison.Ordinal)) js.Append("  if (!(new RegExp(").Append(Js(rule.CanonicalValue)).AppendLine(", \"u\")).test(value)) throw new TypeError(\"String does not match the required pattern.\");");
+                    else if (string.Equals(rule.Name, "pattern", StringComparison.Ordinal)) js.Append("  if (!(new RegExp(").Append(Js(JsonSerializer.Deserialize<string>(rule.CanonicalValue) ?? string.Empty)).AppendLine(", \"u\")).test(value)) throw new TypeError(\"String does not match the required pattern.\");");
                 }
 
                 js.AppendLine("  return value;");

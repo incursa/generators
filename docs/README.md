@@ -66,6 +66,8 @@ See [Generator v2 materialized C#](generator-v2-materialization.md) for determin
 
 See [Generator v2 TypeScript and JavaScript](generator-v2-typescript-javascript.md) for ES2022 modules, ESM declarations, exact numeric lowering, and the package-only Node/TypeScript consumer.
 
+See [Generator v2 cross-backend conformance](generator-v2-cross-backend-conformance.md) for the backend-neutral oracle, executable C#/JavaScript comparison, deterministic golden artifacts, and future-backend admission contract.
+
 See [ReferenceData-readiness fixtures](reference-data-readiness-fixtures.md) for the synthetic cross-delivery proving slice and its explicit numeric-transform capability boundary.
 
 See [quantity dimensions and semantic kinds](architecture/generator-v2-quantity-semantics.md) for language-neutral dimensional contracts, directional kind compatibility, and the ReferenceData ownership boundary.

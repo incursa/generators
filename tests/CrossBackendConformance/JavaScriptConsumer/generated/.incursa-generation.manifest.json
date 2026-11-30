@@ -1,0 +1,244 @@
+{
+  "Version": 2,
+  "EngineVersion": "2.0",
+  "SchemaVersion": "2.0",
+  "IrVersion": "2.0",
+  "BackendId": "typescript-javascript.es2022",
+  "BackendVersion": "2.0",
+  "InputHash": "6ebf36fa690d2d354b0311e2422ba8e7313569164ff39205bcd732cc9136bae6",
+  "SemanticHash": "e97ed5f09e97abd8ba136453161db4a38de05b80cb832becd0f422aaf5731c01",
+  "OutputHash": "1c89126b554434e9f68e9b4c1d2b5dabf4b7e28d102059f30bbe44882e2c3113",
+  "SelectedScope": [
+    "AreaValue.atomic.json",
+    "BooleanFlag.atomic.json",
+    "DurationValue.atomic.json",
+    "GuidToken.atomic.json",
+    "IntegerSequence.atomic.json",
+    "LengthValue.atomic.json",
+    "PortableCode.catalog.json",
+    "PortablePair.composite.json",
+    "PortableValue.atomic.json"
+  ],
+  "Inputs": [
+    {
+      "Path": "AreaValue.atomic.json",
+      "ContentHash": "a769d3e97aca748036b3f604b2c95f58a9ff5116f3248860a175b39c7c4a6be0"
+    },
+    {
+      "Path": "BooleanFlag.atomic.json",
+      "ContentHash": "0a8e20b873055c4b4675eef96dda81851d8ac18ce9be3c637c314a50a4714aa6"
+    },
+    {
+      "Path": "DurationValue.atomic.json",
+      "ContentHash": "a90fdbe31ffa75506998dcc8c9d73a4ebddaad620c117b2fdd36876963e8ff7a"
+    },
+    {
+      "Path": "GuidToken.atomic.json",
+      "ContentHash": "dad3af432c5544b89e84e5420d090b8700f48007d358a8c8da262b412d05fc28"
+    },
+    {
+      "Path": "IntegerSequence.atomic.json",
+      "ContentHash": "cda6192e52cc1504d134f144eec9b9f173182110be984df62028349101284d0b"
+    },
+    {
+      "Path": "LengthValue.atomic.json",
+      "ContentHash": "7946fd32c1f7b7a9aa5980a36b8506317c47940a1632da36906d543e31052637"
+    },
+    {
+      "Path": "PortableCode.catalog.json",
+      "ContentHash": "544007689b17bea2f1e16e2741ed22768b4838835a4d3edb82c28d023199fbd9"
+    },
+    {
+      "Path": "PortablePair.composite.json",
+      "ContentHash": "2674b5812c0d0b6c3d17972c99c0a8fd5b772af42fda84ba6e463a57b31433e2"
+    },
+    {
+      "Path": "PortableValue.atomic.json",
+      "ContentHash": "f0a9b36a5e83f27d78c47095d2d4e183a4038a0398c483b37a2c65d350ae161e"
+    }
+  ],
+  "Definitions": [
+    {
+      "Id": "Examples.AreaValue",
+      "Family": "atomic",
+      "SourcePath": "AreaValue.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "f271f71567831691e1f5929c872d05f9ff8765cd8cb3c65b181a023746c85a40"
+    },
+    {
+      "Id": "Examples.BooleanFlag",
+      "Family": "atomic",
+      "SourcePath": "BooleanFlag.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "a7acb790be08455e1650e64e525acd973d5650485a262510e4dc287d6f52ebb3"
+    },
+    {
+      "Id": "Examples.DurationValue",
+      "Family": "atomic",
+      "SourcePath": "DurationValue.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "db5634c667d2bfc6d877b8e57d7fe0369c4eae5c32331ef0d46bb58b026b652f"
+    },
+    {
+      "Id": "Examples.GuidToken",
+      "Family": "atomic",
+      "SourcePath": "GuidToken.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "1f992bf3286a7a10ac8c929ac6f0d02357e361b8dbbdccc8fa46f4d2569b3e81"
+    },
+    {
+      "Id": "Examples.IntegerSequence",
+      "Family": "atomic",
+      "SourcePath": "IntegerSequence.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "29bbf1af9549e04459212eb9f216c181722bc159eea73183acb75348c9762c3e"
+    },
+    {
+      "Id": "Examples.LengthValue",
+      "Family": "atomic",
+      "SourcePath": "LengthValue.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "5e10153bc68c4d6fdbf1b8c59a00d1541f434d1ec97b1ad89914d449eb1cdbbc"
+    },
+    {
+      "Id": "Examples.PortableCode",
+      "Family": "catalog",
+      "SourcePath": "PortableCode.catalog.json",
+      "Profile": "catalog.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "186d25c2aa3e572b4255687e4dcf07dee9c41dbad5af7ae368034bb53f74e06a"
+    },
+    {
+      "Id": "Examples.PortablePair",
+      "Family": "composite",
+      "SourcePath": "PortablePair.composite.json",
+      "Profile": "composite.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "360c523dea949a43f11671a0e0ef9f5fc9b13ec7f60caa52ba500fdc453dd30c"
+    },
+    {
+      "Id": "Examples.PortableValue",
+      "Family": "atomic",
+      "SourcePath": "PortableValue.atomic.json",
+      "Profile": "atomic.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "3e15b91e6e24d3866a01042af2c246784bb3c713df0392bb1f6e10a236ee01b1"
+    }
+  ],
+  "Artifacts": [
+    {
+      "Path": "Examples/AreaValue.atomic.g.d.mts",
+      "Kind": "typescript-declaration",
+      "ContentHash": "3e5b3bdf70454a3fa713b175afd1491a32e1d83880a38867bb5c5319fa601582",
+      "DefinitionId": "Examples.AreaValue"
+    },
+    {
+      "Path": "Examples/AreaValue.atomic.g.mjs",
+      "Kind": "javascript",
+      "ContentHash": "0009e66af5a17b77541ac96e1326dcf8be11aeb98d13823b0431d76dad9e03fd",
+      "DefinitionId": "Examples.AreaValue"
+    },
+    {
+      "Path": "Examples/BooleanFlag.atomic.g.d.mts",
+      "Kind": "typescript-declaration",
+      "ContentHash": "799d869b440663e78d257bc976a622985a10646def6608c5060b619a8647ed3e",
+      "DefinitionId": "Examples.BooleanFlag"
+    },
+    {
+      "Path": "Examples/BooleanFlag.atomic.g.mjs",
+      "Kind": "javascript",
+      "ContentHash": "2537421ce28ff6c4fbe6b20beb865c4c6a2a746c6ed32c20b771215c047f7d7d",
+      "DefinitionId": "Examples.BooleanFlag"
+    },
+    {
+      "Path": "Examples/DurationValue.atomic.g.d.mts",
+      "Kind": "typescript-declaration",
+      "ContentHash": "c76e2f3605cf42032120b938659401b1f5bef0a20af3d39826a98d13fdb7d587",
+      "DefinitionId": "Examples.DurationValue"
+    },
+    {
+      "Path": "Examples/DurationValue.atomic.g.mjs",
+      "Kind": "javascript",
+      "ContentHash": "e935caf5a456aa6ec373cd13b51d4c2290feef641ba1c83cf01eef822a349869",
+      "DefinitionId": "Examples.DurationValue"
+    },
+    {
+      "Path": "Examples/GuidToken.atomic.g.d.mts",
+      "Kind": "typescript-declaration",
+      "ContentHash": "c4e5cf3be40da557d6f09e012fa1e07c5333d40c10d5fa1f6c3beeef42d2f837",
+      "DefinitionId": "Examples.GuidToken"
+    },
+    {
+      "Path": "Examples/GuidToken.atomic.g.mjs",
+      "Kind": "javascript",
+      "ContentHash": "6c2c530fc1cd90e9f2b0c8e7f6745b2c52049e954a945b4f71fac6cd7cfcdad4",
+      "DefinitionId": "Examples.GuidToken"
+    },
+    {
+      "Path": "Examples/IntegerSequence.atomic.g.d.mts",
+      "Kind": "typescript-declaration",
+      "ContentHash": "c24399d6281034168019a13e7dec653b3f23c4c40d99287a6821d464bba9e6cb",
+      "DefinitionId": "Examples.IntegerSequence"
+    },
+    {
+      "Path": "Examples/IntegerSequence.atomic.g.mjs",
+      "Kind": "javascript",
+      "ContentHash": "76a7709e11dec5725ba5b69813ef7fdacfc78a8431aa8c67d9b190e97cc04709",
+      "DefinitionId": "Examples.IntegerSequence"
+    },
+    {
+      "Path": "Examples/LengthValue.atomic.g.d.mts",
+      "Kind": "typescript-declaration",
+      "ContentHash": "29aac96631051092ac605055d317d46838dad9bd51899ad643543d36bede2b12",
+      "DefinitionId": "Examples.LengthValue"
+    },
+    {
+      "Path": "Examples/LengthValue.atomic.g.mjs",
+      "Kind": "javascript",
+      "ContentHash": "3ba50ca789abb66f48485c587ac07caf6742358ef5ce6a9e53d8ea5dfced3567",
+      "DefinitionId": "Examples.LengthValue"
+    },
+    {
+      "Path": "Examples/PortableCode.catalog.g.d.mts",
+      "Kind": "typescript-declaration",
+      "ContentHash": "5fe28b0c3002a0c1b65c6e401a4180caceac0e4472c0381cc3d774a60d62fda3",
+      "DefinitionId": "Examples.PortableCode"
+    },
+    {
+      "Path": "Examples/PortableCode.catalog.g.mjs",
+      "Kind": "javascript",
+      "ContentHash": "828ef0ac97bbfd0cca72afb6e76a40d8bec8cd1656d17a7042b76ed8e151c74e",
+      "DefinitionId": "Examples.PortableCode"
+    },
+    {
+      "Path": "Examples/PortablePair.composite.g.d.mts",
+      "Kind": "typescript-declaration",
+      "ContentHash": "8ed0c57e0cad706209b2fa8fe18d90fbe30a8f659fc9ce5c40ec48b4880c0527",
+      "DefinitionId": "Examples.PortablePair"
+    },
+    {
+      "Path": "Examples/PortablePair.composite.g.mjs",
+      "Kind": "javascript",
+      "ContentHash": "5f9679500f3c8da16b5f77db489f42062b8bce0acf0460e734cfd11948d3babe",
+      "DefinitionId": "Examples.PortablePair"
+    },
+    {
+      "Path": "Examples/PortableValue.atomic.g.d.mts",
+      "Kind": "typescript-declaration",
+      "ContentHash": "9f799f208fdb0239fd348476b21d69503c123dfa810cdd9b3b40e47f17022025",
+      "DefinitionId": "Examples.PortableValue"
+    },
+    {
+      "Path": "Examples/PortableValue.atomic.g.mjs",
+      "Kind": "javascript",
+      "ContentHash": "540f5bbb1c249410e1d9c6a5d1835c8808394ba559349359ae9e898dcc58be07",
+      "DefinitionId": "Examples.PortableValue"
+    }
+  ]
+}

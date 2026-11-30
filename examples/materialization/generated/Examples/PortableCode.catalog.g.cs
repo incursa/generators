@@ -3,7 +3,7 @@
 // Definition: Examples.PortableCode; Source: PortableCode.catalog.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: catalog.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: 4412d7c91c508ad4846add709cf5640ffe4cc8adecd22d609d64c41411bb0303
+// Payload-SHA256: 6bee867984fc4930768e38ea502c3ad0dc7460fddc6a4a82dd96a488af0d5c34
 #nullable enable
 namespace Examples;
 
@@ -12,6 +12,31 @@ public readonly partial struct PortableCode : global::System.IEquatable<Portable
 {
     private readonly int index;
     private PortableCode(int index) => this.index = index;
+
+    public readonly struct SourceReference
+    {
+        internal SourceReference(string sourceId, string? recordId, string? edition, string? pointer)
+        {
+            this.SourceId = sourceId;
+            this.RecordId = recordId;
+            this.Edition = edition;
+            this.Pointer = pointer;
+        }
+        public string SourceId { get; }
+        public string? RecordId { get; }
+        public string? Edition { get; }
+        public string? Pointer { get; }
+    }
+
+    public static global::System.Collections.Generic.IReadOnlyList<SourceReference> DefinitionSources { get; } = global::System.Array.Empty<SourceReference>();
+    private static readonly global::System.Collections.Generic.IReadOnlyList<SourceReference>[] SourceReferences = new global::System.Collections.Generic.IReadOnlyList<SourceReference>[]
+    {
+        global::System.Array.Empty<SourceReference>(),
+        global::System.Array.AsReadOnly(new SourceReference[] { new SourceReference("example.catalog", "XAA", "2026", "/records/XAA") }),
+        global::System.Array.Empty<SourceReference>(),
+        global::System.Array.Empty<SourceReference>(),
+        global::System.Array.Empty<SourceReference>(),
+    };
 
     private static readonly string[] Identities = new string[]
     {
@@ -111,6 +136,7 @@ public readonly partial struct PortableCode : global::System.IEquatable<Portable
     public bool IsDeprecated => this.IsDefined ? DeprecatedFlags[this.index] : throw Undefined();
     public bool IsUnknown => this.IsDefined ? UnknownFlags[this.index] : throw Undefined();
     public PortableCode? Replacement => this.IsDefined ? (ReplacementIndexes[this.index] == 0 ? null : new(ReplacementIndexes[this.index])) : throw Undefined();
+    public global::System.Collections.Generic.IReadOnlyList<SourceReference> Sources => this.IsDefined ? SourceReferences[this.index] : throw Undefined();
     public string? Authority => this.IsDefined ? Metadata_Authority[this.index] : throw Undefined();
     public byte MinorUnit => this.IsDefined ? Metadata_MinorUnit[this.index] : throw Undefined();
     public ushort NumericCode => this.IsDefined ? Metadata_NumericCode[this.index] : throw Undefined();

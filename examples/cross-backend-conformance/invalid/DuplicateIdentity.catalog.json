@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "2.0",
+  "family": "catalog",
+  "id": "Conformance.InvalidDuplicateIdentity",
+  "values": {
+    "First": { "identity": "duplicate" },
+    "Second": { "identity": "duplicate" }
+  }
+}

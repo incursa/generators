@@ -132,7 +132,7 @@ internal static class CSharpCatalogValueEmitter
             Error("GENV2522", "Alternate parse aliases currently require string catalog storage.", "/values");
 
         var names = new Dictionary<string, SourceLocation>(StringComparer.Ordinal);
-        foreach (var reserved in new[] { "AllValues", "DisplayName", "IsDefined", "IsDeprecated", "IsUnknown", "Map", "MapDefined", "Parse", "Replacement", "Search", "Switch", "SwitchDefined", "TryParse", "TryResolveAuthorityIdentity", "TryResolveHistorical", "TrySearchSingle", "Value" })
+        foreach (var reserved in new[] { "AllValues", "DefinitionSources", "DisplayName", "IsDefined", "IsDeprecated", "IsUnknown", "Map", "MapDefined", "Parse", "Replacement", "Search", "SourceReference", "Sources", "Switch", "SwitchDefined", "TryParse", "TryResolveAuthorityIdentity", "TryResolveHistorical", "TrySearchSingle", "Value" })
             names.Add(reserved, definition.Locations.Find("/id"));
         foreach (var member in definition.Members)
         {
@@ -179,6 +179,32 @@ internal static class CSharpCatalogValueEmitter
 
     private static void EmitTables(StringBuilder b, SemanticIrDefinition d, SemanticPrimitiveKind storage, string storageType)
     {
+        if (d.Capabilities.IsEnabled("metadata.provenance"))
+        {
+            b.AppendLine("    public readonly struct SourceReference")
+                .AppendLine("    {")
+                .AppendLine("        internal SourceReference(string sourceId, string? recordId, string? edition, string? pointer)")
+                .AppendLine("        {")
+                .AppendLine("            this.SourceId = sourceId;")
+                .AppendLine("            this.RecordId = recordId;")
+                .AppendLine("            this.Edition = edition;")
+                .AppendLine("            this.Pointer = pointer;")
+                .AppendLine("        }")
+                .AppendLine("        public string SourceId { get; }")
+                .AppendLine("        public string? RecordId { get; }")
+                .AppendLine("        public string? Edition { get; }")
+                .AppendLine("        public string? Pointer { get; }")
+                .AppendLine("    }")
+                .AppendLine()
+                .Append("    public static global::System.Collections.Generic.IReadOnlyList<SourceReference> DefinitionSources { get; } = ")
+                .Append(SourceList(d.Sources)).AppendLine(";")
+                .AppendLine("    private static readonly global::System.Collections.Generic.IReadOnlyList<SourceReference>[] SourceReferences = new global::System.Collections.Generic.IReadOnlyList<SourceReference>[]")
+                .AppendLine("    {")
+                .AppendLine("        global::System.Array.Empty<SourceReference>(),");
+            foreach (var member in d.Members) b.Append("        ").Append(SourceList(member.Sources)).AppendLine(",");
+            b.AppendLine("    };").AppendLine();
+        }
+
         b.Append("    private static readonly ").Append(storageType).Append("[] Identities = new ").Append(storageType).AppendLine("[]")
             .AppendLine("    {")
             .Append("        default").Append(storage == SemanticPrimitiveKind.String ? "!" : string.Empty).AppendLine(",");
@@ -243,6 +269,8 @@ internal static class CSharpCatalogValueEmitter
             .AppendLine("    public bool IsDeprecated => this.IsDefined ? DeprecatedFlags[this.index] : throw Undefined();")
             .AppendLine("    public bool IsUnknown => this.IsDefined ? UnknownFlags[this.index] : throw Undefined();")
             .Append("    public ").Append(typeName).AppendLine("? Replacement => this.IsDefined ? (ReplacementIndexes[this.index] == 0 ? null : new(ReplacementIndexes[this.index])) : throw Undefined();");
+        if (d.Capabilities.IsEnabled("metadata.provenance"))
+            b.AppendLine("    public global::System.Collections.Generic.IReadOnlyList<SourceReference> Sources => this.IsDefined ? SourceReferences[this.index] : throw Undefined();");
         foreach (var field in d.Metadata)
         {
             TryType(field.Type.Primitive, out var type);
@@ -392,6 +420,18 @@ internal static class CSharpCatalogValueEmitter
             .Append("    public static bool operator !=(").Append(typeName).Append(" left, ").Append(typeName).AppendLine(" right) => !left.Equals(right);")
             .Append("    public static bool operator <(").Append(typeName).Append(" left, ").Append(typeName).AppendLine(" right) => left.CompareTo(right) < 0;")
             .Append("    public static bool operator >(").Append(typeName).Append(" left, ").Append(typeName).AppendLine(" right) => left.CompareTo(right) > 0;").AppendLine();
+    }
+
+    private static string SourceList(IEnumerable<SemanticSourceReference> sources)
+    {
+        var values = sources.Select(static source => "new SourceReference("
+            + PortableCSharpEmission.StringLiteral(source.SourceId) + ", "
+            + (source.RecordId is null ? "null" : PortableCSharpEmission.StringLiteral(source.RecordId)) + ", "
+            + (source.Edition is null ? "null" : PortableCSharpEmission.StringLiteral(source.Edition)) + ", "
+            + (source.Pointer is null ? "null" : PortableCSharpEmission.StringLiteral(source.Pointer)) + ")").ToArray();
+        return values.Length == 0
+            ? "global::System.Array.Empty<SourceReference>()"
+            : "global::System.Array.AsReadOnly(new SourceReference[] { " + string.Join(", ", values) + " })";
     }
 
     private static void EmitTypeConverter(StringBuilder b, string typeName)
