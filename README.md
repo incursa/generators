@@ -9,6 +9,8 @@ The deterministic tool exists for scenarios where generated outputs should be ex
 
 Start with the [Generator v2 consumer guide](docs/guides/generator-v2-consumer-guide.md). It explains family selection, portable authoring, backend capabilities, delivery modes, runtime integrations, and the ReferenceData ownership boundary.
 
+Existing consumers should review the [4.0.0 migration guide](docs/guides/migrating-to-generator-v2.md) before changing package versions.
+
 Detailed references:
 
 - [`docs/app-definitions-tool.md`](docs/app-definitions-tool.md)

@@ -4,7 +4,7 @@ The two packages in this repository use ordinary semantic versions. Calendar- or
 
 Package versions are declared in both the project file and `eng/package-versions.json`. The validation script requires them to match and rejects a major version in the range 2000 through 2099.
 
-The replacement version line starts at `3.0.0`. This is an explicitly approved breaking reset from the historical date-based releases through `2026.9.10.210`; it intentionally does not preserve version precedence with those immutable versions. Once both `3.0.0` replacement packages are published and verified, the release jobs unlist every historical date-based version from NuGet.org search. Exact-version restores remain available, as required by NuGet.org's unlisting model.
+The replacement version line started at `3.0.0`, an explicitly approved breaking reset from historical date-based releases. Those immutable historical versions were unlisted after the `3.0.0` packages were published and verified; exact-version restores remain available under NuGet.org's unlisting model. The completed Generator v2 implementation advances both packages to `4.0.0` because the already-published `3.0.0` artifacts predate that work and cannot be replaced.
 
 The packages release independently:
 
@@ -18,9 +18,9 @@ A normal push builds, packs, and validates both packages, but does not publish e
 
 Before requesting a release, update the selected package's project version and its matching entry in `eng/package-versions.json`. The workflow publishes only the selected release group. It calls the organization-owned `publish-nuget-trusted` action from the public `incursa/public-workflows` repository, pinned to a reviewed commit.
 
-Public promotion uses the protected `public-nuget-publish` environment and a short-lived NuGet.org API key issued through GitHub OIDC. The shared action requires an explicit package-ID allowlist, records package identities and SHA-256 values, publishes to NuGet.org, and verifies package content after NuGet.org applies its repository signature. A partial retry resumes only when existing public content matches. The release does not read the Incursa-feed publishing token or any stored NuGet.org API key.
+Public promotion uses the protected `public-nuget-publish` environment and a short-lived NuGet.org API key issued through GitHub OIDC. The shared action requires an explicit package-ID allowlist, records package identities and SHA-256 values, publishes the validated package and its symbol package to NuGet.org, and verifies package content after NuGet.org applies its repository signature. A partial retry resumes only when existing public content matches. The release does not read the Incursa-feed publishing token or any stored NuGet.org API key.
 
-The `generator-v3.0.0` and `tool-v3.0.0` release jobs perform a one-time, explicit unlisting of their recorded date-based NuGet.org versions only after the matching `3.0.0` package has been published and verified. Unlisting is intentionally scoped to those two tags and does not run for later releases.
+Historical unlisting was a one-time `3.0.0` migration and is not part of the active release workflow. New releases never enumerate or derive date-based versions.
 
 Local validation:
 
@@ -30,4 +30,7 @@ dotnet restore Incursa.Generators.slnx
 dotnet build Incursa.Generators.slnx --configuration Release --no-restore
 ./eng/Pack-Packages.ps1 -ReleaseGroup all -NoBuild -NoRestore
 ./eng/Test-PackageArtifacts.ps1 -ReleaseGroup all
+./eng/Test-ReleaseQualification.ps1
 ```
+
+These commands build local release candidates only. Publication remains an explicit, protected, owner-authorized action.

@@ -232,11 +232,24 @@ jobs:
           $version = [string]($manifest.packages | Where-Object packageId -EQ 'Incursa.Generators').version
           ./scripts/test-optional-integration-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion $version
 
+      - name: Test portable tool package consumer offline
+        shell: pwsh
+        run: |
+          $manifest = Get-Content ./eng/package-versions.json -Raw | ConvertFrom-Json
+          $version = [string]($manifest.packages | Where-Object packageId -EQ 'Incursa.Generators.Tool').version
+          ./scripts/test-portable-tool-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion $version
+
+      - name: Validate release qualification contract
+        shell: pwsh
+        run: ./eng/Test-ReleaseQualification.ps1
+
       - name: Upload package artifacts
         uses: actions/upload-artifact@v4
         with:
           name: nupkgs
-          path: ./nupkgs/*.nupkg
+          path: |
+            ./nupkgs/*.nupkg
+            ./nupkgs/*.snupkg
       - name: Select release group
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_packages) || startsWith(github.ref, 'refs/tags/generator-v') || startsWith(github.ref, 'refs/tags/tool-v') }}
         id: release
@@ -276,7 +289,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-nupkgs
-          path: ./release-nupkgs/*.nupkg
+          path: |
+            ./release-nupkgs/*.nupkg
+            ./release-nupkgs/*.snupkg
           if-no-files-found: error
 
   promote-generator-nuget-org:
@@ -302,49 +317,6 @@ jobs:
           expected-package-ids: Incursa.Generators
           github-token: ${{ github.token }}
           nuget-user: McAravey
-      - name: Request short-lived NuGet.org API key for unlisting
-        if: ${{ github.ref == 'refs/tags/generator-v3.0.0' }}
-        id: nuget_unlist_login
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
-        with:
-          user: McAravey
-      - name: Unlist superseded generator versions
-        if: ${{ github.ref == 'refs/tags/generator-v3.0.0' }}
-        shell: bash
-        env:
-          NUGET_API_KEY: ${{ steps.nuget_unlist_login.outputs.NUGET_API_KEY }}
-        run: |
-          set -euo pipefail
-          versions=(
-            2026.2.19.38
-            2026.3.8.24
-            2026.3.8.141
-            2026.3.8.304
-            2026.3.8.337
-            2026.3.8.1330
-            2026.3.9.47
-            2026.9.10.210
-          )
-          for version in "${versions[@]}"; do
-            dotnet nuget delete Incursa.Generators "$version" \
-              --source https://api.nuget.org/v3/index.json \
-              --api-key "$NUGET_API_KEY" \
-              --non-interactive
-          done
-
-          for version in "${versions[@]}"; do
-            leaf="https://api.nuget.org/v3/registration5-semver1/incursa.generators/$version.json"
-            for attempt in {1..120}; do
-              if [ "$(curl --fail --silent --show-error "$leaf" | jq -r '.listed')" = false ]; then
-                break
-              fi
-              if [ "$attempt" = 120 ]; then
-                echo "Incursa.Generators $version remained listed after unlisting." >&2
-                exit 1
-              fi
-              sleep 5
-            done
-          done
       - name: Upload publication manifest
         uses: actions/upload-artifact@v4
         with:
@@ -375,47 +347,6 @@ jobs:
           expected-package-ids: Incursa.Generators.Tool
           github-token: ${{ github.token }}
           nuget-user: McAravey
-      - name: Request short-lived NuGet.org API key for unlisting
-        if: ${{ github.ref == 'refs/tags/tool-v3.0.0' }}
-        id: nuget_unlist_login
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
-        with:
-          user: McAravey
-      - name: Unlist superseded tool versions
-        if: ${{ github.ref == 'refs/tags/tool-v3.0.0' }}
-        shell: bash
-        env:
-          NUGET_API_KEY: ${{ steps.nuget_unlist_login.outputs.NUGET_API_KEY }}
-        run: |
-          set -euo pipefail
-          versions=(
-            2026.3.8.141
-            2026.3.8.304
-            2026.3.8.337
-            2026.3.8.1330
-            2026.3.9.47
-            2026.9.10.210
-          )
-          for version in "${versions[@]}"; do
-            dotnet nuget delete Incursa.Generators.Tool "$version" \
-              --source https://api.nuget.org/v3/index.json \
-              --api-key "$NUGET_API_KEY" \
-              --non-interactive
-          done
-
-          for version in "${versions[@]}"; do
-            leaf="https://api.nuget.org/v3/registration5-semver1/incursa.generators.tool/$version.json"
-            for attempt in {1..120}; do
-              if [ "$(curl --fail --silent --show-error "$leaf" | jq -r '.listed')" = false ]; then
-                break
-              fi
-              if [ "$attempt" = 120 ]; then
-                echo "Incursa.Generators.Tool $version remained listed after unlisting." >&2
-                exit 1
-              fi
-              sleep 5
-            done
-          done
       - name: Upload publication manifest
         uses: actions/upload-artifact@v4
         with:

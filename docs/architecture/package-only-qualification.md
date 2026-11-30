@@ -12,14 +12,14 @@ The consumer also compiles representative retained BCL legacy string, GUID, nume
 
 The local-feed tool test installs `Incursa.Generators.Tool`, materializes the same core-family definitions, and compiles the resulting `.cs` files without a generator or analyzer reference. Source-generated and materialized delivery execute the same semantic assertion source. This is the API-equivalence gate; internal file layout and catalog indexes are not compatibility contracts.
 
-Both consumers treat warnings as errors. They reject generated references to CommunityToolkit Diagnostics, FluentValidation, Entity Framework Core, or FastId in the BCL-only profile and assert that no non-BCL runtime assembly is copied. Package inspection also requires the generator, engine, C# backend, code-fix provider, and their analyzer-host dependencies under `analyzers/dotnet/cs`, requires transitive definition discovery, and rejects `lib`, `ref`, and runtime package assets.
+Both consumers treat warnings as errors. They reject generated references to CommunityToolkit Diagnostics, FluentValidation, Entity Framework Core, or FastId in the BCL-only profile and assert that no non-BCL runtime assembly is copied. Package inspection also requires the generator, engine, C# backend, code-fix provider, and their analyzer-host dependencies under `analyzers/dotnet/cs`, requires transitive definition discovery, rejects `lib`, `ref`, and runtime package assets, validates repository URL/commit metadata, and requires a nonempty portable-PDB symbol package for every release package.
 
 Run the focused gates after packing both packages to a local directory:
 
 ```powershell
-./scripts/test-generator-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion 3.0.0
-./scripts/test-optional-integration-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion 3.0.0
-./scripts/test-portable-tool-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion 3.0.0
+./scripts/test-generator-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion 4.0.0
+./scripts/test-optional-integration-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion 4.0.0
+./scripts/test-portable-tool-package-consumer.ps1 -PackageDirectory ./nupkgs -PackageVersion 4.0.0
 ```
 
 The version argument must come from `eng/package-versions.json` in automation; the literal version above is illustrative.
