@@ -12,6 +12,17 @@ public static class ToolCommandRunner
         ArgumentNullException.ThrowIfNull(stderr);
 
         var showHelp = IsHelpRequest(args);
+        if (showHelp)
+        {
+            WriteUsage(stdout);
+            return Task.FromResult(0);
+        }
+
+        if (IsPortableCommand(args))
+        {
+            return PortableDefinitionCommandRunner.RunAsync(args, stdout, stderr, cancellationToken);
+        }
+
         if (!TryParseArguments(args, out var command, out var error))
         {
             if (!string.IsNullOrWhiteSpace(error))
@@ -20,8 +31,8 @@ public static class ToolCommandRunner
                 stderr.WriteLine();
             }
 
-            WriteUsage(showHelp ? stdout : stderr);
-            return Task.FromResult(showHelp ? 0 : 2);
+            WriteUsage(stderr);
+            return Task.FromResult(2);
         }
 
         var generator = new AppDefinitionGenerator();
@@ -42,6 +53,16 @@ public static class ToolCommandRunner
                 || args.Any(static argument => argument is "--help" or "-h"));
     }
 
+    private static bool IsPortableCommand(string[] args)
+    {
+        if (args.Length == 0) return false;
+        if (args[0].Equals("explain", StringComparison.OrdinalIgnoreCase)
+            || args[0].Equals("migrate", StringComparison.OrdinalIgnoreCase)) return true;
+        return args[0].Equals("validate", StringComparison.OrdinalIgnoreCase)
+            && args.Any(static argument => argument.Equals("--input", StringComparison.Ordinal));
+    }
+
+#pragma warning disable MA0051 // Retained compatibility parser; portable commands use a separate bounded parser.
     private static bool TryParseArguments(string[] args, out ParsedCommand command, out string? error)
     {
         command = new ParsedCommand();
@@ -170,6 +191,7 @@ public static class ToolCommandRunner
 
         return true;
     }
+#pragma warning restore MA0051
 
     private static bool TryReadValue(string[] args, ref int index, out string? value)
     {
@@ -223,6 +245,9 @@ public static class ToolCommandRunner
         writer.WriteLine("Usage:");
         writer.WriteLine("  incursa-appdefs validate --config <path> [--definitions <path>] [--filter <pattern>] [--verbosity <level>]");
         writer.WriteLine("  incursa-appdefs generate --config <path> [--definitions <path>] [--filter <pattern>] (--write | --check) [--verbosity <level>]");
+        writer.WriteLine("  incursa-appdefs validate --input <file-or-directory>");
+        writer.WriteLine("  incursa-appdefs explain --input <file-or-directory>");
+        writer.WriteLine("  incursa-appdefs migrate --input <legacy-file> --output <v2-file> [--force]");
         writer.WriteLine();
         writer.WriteLine("Verbosity:");
         writer.WriteLine("  quiet | normal | detailed");

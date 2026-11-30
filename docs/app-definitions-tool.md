@@ -4,6 +4,8 @@
 
 `Incursa.Generators.Tool` is for deterministic code generation that should not happen implicitly during compilation.
 
+The same package also hosts the portable Generator v2 `validate`, `explain`, and bounded `migrate` commands. Those commands share the semantic IR pipeline and are documented in [Generator v2 definition CLI](generator-v2-cli.md); they do not change the app-definition contract below.
+
 Use it when:
 
 - definitions live outside the consuming project

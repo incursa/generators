@@ -25,10 +25,11 @@ Implemented JSON generators in this repository:
 | DTO/entity | `*.dto.json`, `*.entity.json` | `name`, `namespace` |
 | Generator v2 atomic value | `*.atomic.json` | `schemaVersion`, `family`, portable `id`, semantic `storage` |
 | Generator v2 rich catalog | `*.catalog.json` | `schemaVersion`, `family`, portable `id`, object-map `values`; optional identity `storage` and typed `metadata` |
+| Generator v2 composite value | `*.composite.json` | `schemaVersion`, `family`, portable `id`, typed `parts`, canonical `encoding` |
 
 Notes:
 
-- This repo does not currently include a maintained CLI entrypoint. Use package/source-generator integration.
+- `Incursa.Generators.Tool` is the maintained CLI for portable validation/explanation/migration and retained app-definition materialization.
 - Legacy ERP/SQL schema docs exist in `docs/schemas`, but they are not consumed by the generators in this codebase snapshot.
 
 ## How Input Files Are Discovered
@@ -46,6 +47,7 @@ Notes:
 - `**\*.entity.json`
 - `**\*.atomic.json`
 - `**\*.catalog.json`
+- `**\*.composite.json`
 - `**\_generate.xml`
 
 It also includes `**\*.fast.json`, but there is no matching JSON source generator for that suffix in this repository.
@@ -55,6 +57,10 @@ See [Generator v2 atomic values](atomic-values.md) for the portable definition, 
 See [Generator v2 catalog values](catalog-values-v2.md) for string/integer identities, static typed metadata, compact layout, parsing, serialization, and persistence rules.
 
 See [Generator v2 rich-catalog behavior](architecture/generator-v2-rich-catalog-behavior.md) for alias roles, ambiguity, history and authority resolution, deprecation, matching thresholds, explicit unknown members, and the flags/set boundary.
+
+See [Generator v2 composite values](composite-values.md) for typed parts, canonical encoding, escaping, versioning, and serialization.
+
+See [Generator v2 definition CLI](generator-v2-cli.md) for portable `validate`, `explain`, bounded legacy migration, and stable exit codes.
 
 See [Generated value semantics](value-semantics.md) for the legacy closed-catalog and open-value profiles, invalid/default behavior, conversion rules, and persistence identities shared by the current C# generators.
 
