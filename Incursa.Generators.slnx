@@ -7,6 +7,7 @@
   <Folder Name="/src/">
     <Project Path="src/Incursa.Generators.Engine/Incursa.Generators.Engine.csproj" />
     <Project Path="src/Incursa.Generators.CSharp/Incursa.Generators.CSharp.csproj" />
+    <Project Path="src/Incursa.Generators.TypeScript/Incursa.Generators.TypeScript.csproj" />
     <Project Path="src/Incursa.Generators.AppDefinitions/Incursa.Generators.AppDefinitions.csproj" />
     <Project Path="src/Incursa.Generators.Tool/Incursa.Generators.Tool.csproj" />
   </Folder>

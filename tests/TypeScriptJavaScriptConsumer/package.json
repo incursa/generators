@@ -1,0 +1,12 @@
+{
+  "name": "incursa-generators-typescript-javascript-consumer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node runtime-consumer.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

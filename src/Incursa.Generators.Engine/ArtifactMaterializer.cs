@@ -62,7 +62,8 @@ public static class ArtifactMaterializer
 
         if (Directory.Exists(root))
         {
-            foreach (var unexpected in Directory.EnumerateFiles(root, "*.g.cs", SearchOption.AllDirectories)
+            foreach (var unexpected in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                .Where(IsGeneratedArtifactPath)
                 .Where(IsOwnedMaterializedSource)
                 .Select(path => GetRelativePath(root, path))
                 .Where(path => !currentPaths.Contains(path))
@@ -125,6 +126,12 @@ public static class ArtifactMaterializer
         _ = reader.ReadLine();
         return string.Equals(reader.ReadLine(), "// Incursa Generator v2 materialized source. Do not edit.", StringComparison.Ordinal);
     }
+
+    private static bool IsGeneratedArtifactPath(string path) =>
+        path.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".g.mjs", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".g.d.mts", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".g.d.ts", StringComparison.OrdinalIgnoreCase);
 
     private static string HeaderValue(string? value) => (value ?? "unknown").Replace("\r", "\\r").Replace("\n", "\\n");
 

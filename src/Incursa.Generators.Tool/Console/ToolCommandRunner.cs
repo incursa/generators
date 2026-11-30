@@ -249,7 +249,7 @@ public static class ToolCommandRunner
         writer.WriteLine("  incursa-appdefs generate --config <path> [--definitions <path>] [--filter <pattern>] (--write | --check) [--verbosity <level>]");
         writer.WriteLine("  incursa-appdefs validate --input <file-or-directory>");
         writer.WriteLine("  incursa-appdefs explain --input <file-or-directory>");
-        writer.WriteLine("  incursa-appdefs generate --input <file-or-directory> --output <directory> (--write | --check) [--include <logical-path>]...");
+        writer.WriteLine("  incursa-appdefs generate --input <file-or-directory> --output <directory> (--write | --check) [--backend <csharp|typescript-javascript>] [--include <logical-path>]...");
         writer.WriteLine("  incursa-appdefs migrate --input <legacy-file> --output <v2-file> [--force]");
         writer.WriteLine();
         writer.WriteLine("Verbosity:");

@@ -61,6 +61,11 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Cache NuGet
         uses: actions/cache@v4
         with:
@@ -72,6 +77,10 @@ jobs:
       - name: Run blocking lane
         shell: pwsh
         run: ./scripts/run-blocking-tests.ps1 -Configuration ${{ env.CONFIGURATION }} -Solution ${{ env.SOLUTION_PATH }}
+
+      - name: Qualify TypeScript and JavaScript consumer
+        shell: pwsh
+        run: ./scripts/test-typescript-javascript-consumer.ps1
 
       - name: Upload blocking artifacts
         if: always()

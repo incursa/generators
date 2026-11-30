@@ -64,6 +64,8 @@ See [Generator v2 definition CLI](generator-v2-cli.md) for portable `validate`, 
 
 See [Generator v2 materialized C#](generator-v2-materialization.md) for deterministic source export, selective scope, committed output, and CI drift checking.
 
+See [Generator v2 TypeScript and JavaScript](generator-v2-typescript-javascript.md) for ES2022 modules, ESM declarations, exact numeric lowering, and the package-only Node/TypeScript consumer.
+
 See [ReferenceData-readiness fixtures](reference-data-readiness-fixtures.md) for the synthetic cross-delivery proving slice and its explicit numeric-transform capability boundary.
 
 See [quantity dimensions and semantic kinds](architecture/generator-v2-quantity-semantics.md) for language-neutral dimensional contracts, directional kind compatibility, and the ReferenceData ownership boundary.
