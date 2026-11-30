@@ -1,0 +1,36 @@
+{
+  "$schema": "../../schemas/v2/atomic.schema.json",
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "example.temperature-like",
+  "capabilityProfile": {
+    "name": "atomic.standard",
+    "version": "2.0",
+    "overrides": {
+      "numeric.fidelity": "exact",
+      "transforms.affine": true,
+      "numeric.overflow": "checked"
+    }
+  },
+  "storage": "decimal",
+  "defaultBehavior": "invalid",
+  "transforms": [
+    {
+      "name": "to-example-target",
+      "target": "example.temperature-target",
+      "kind": "affine",
+      "scale": { "kind": "rational", "numerator": "9", "denominator": "5" },
+      "offset": { "kind": "integer", "value": "32" },
+      "direction": "bidirectional",
+      "exactness": "exact",
+      "overflow": "checked",
+      "rounding": "none",
+      "inverse": "required",
+      "composition": "allowed",
+      "domain": {
+        "minimum": { "kind": "decimal", "coefficient": "-27315", "scale": 2 },
+        "minimumInclusive": true
+      }
+    }
+  ]
+}

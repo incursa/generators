@@ -27,6 +27,7 @@ public static class SemanticBackendNegotiator
         {
             ValidateTypes(definition, profile, diagnostics);
             ValidateNumericLimits(definition, profile, diagnostics);
+            ValidateNumericCapabilities(definition, profile, diagnostics);
             foreach (var capability in definition.Capabilities.GetRequiredBackendCapabilities())
             {
                 if (!profile.Capabilities.Supports(capability))
@@ -48,21 +49,28 @@ public static class SemanticBackendNegotiator
         SemanticBackendProfile profile,
         ICollection<GenerationDiagnostic> diagnostics)
     {
-        foreach (var rule in definition.Validation.Where(static item => item.ExactNumber is not null))
+        foreach (var item in ExactNumbers(definition))
         {
-            var number = rule.ExactNumber!;
+            var number = item.Number;
             if (number.Kind == SemanticExactNumberKind.Decimal)
             {
                 var precision = DigitCount(number.Coefficient!);
                 if (profile.MaximumDecimalPrecision is not null && precision > profile.MaximumDecimalPrecision)
                 {
-                    NumericLimitError(definition, profile, diagnostics, rule, $"precision {precision} exceeds {profile.MaximumDecimalPrecision}");
+                    NumericLimitError(profile, diagnostics, item, $"precision {precision} exceeds {profile.MaximumDecimalPrecision}");
                 }
 
                 if (profile.MaximumDecimalScale is not null && number.Scale > profile.MaximumDecimalScale)
                 {
-                    NumericLimitError(definition, profile, diagnostics, rule, $"scale {number.Scale} exceeds {profile.MaximumDecimalScale}");
+                    NumericLimitError(profile, diagnostics, item, $"scale {number.Scale} exceeds {profile.MaximumDecimalScale}");
                 }
+            }
+
+            if (number.Kind == SemanticExactNumberKind.Approximate
+                && profile.MaximumDecimalPrecision is not null
+                && number.Precision > profile.MaximumDecimalPrecision)
+            {
+                NumericLimitError(profile, diagnostics, item, $"declared precision {number.Precision} exceeds {profile.MaximumDecimalPrecision}");
             }
 
             foreach (var integer in IntegerComponents(number))
@@ -70,10 +78,75 @@ public static class SemanticBackendNegotiator
                 var bits = BitLength(integer);
                 if (profile.MaximumIntegerBits is not null && bits > profile.MaximumIntegerBits)
                 {
-                    NumericLimitError(definition, profile, diagnostics, rule, $"integer width {bits} bits exceeds {profile.MaximumIntegerBits}");
+                    NumericLimitError(profile, diagnostics, item, $"integer width {bits} bits exceeds {profile.MaximumIntegerBits}");
                 }
             }
         }
+    }
+
+    private static void ValidateNumericCapabilities(
+        SemanticIrDefinition definition,
+        SemanticBackendProfile profile,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        foreach (var item in ExactNumbers(definition))
+        {
+            if (!profile.Supports(item.Number.Kind))
+            {
+                diagnostics.Add(new GenerationDiagnostic(
+                    "GENV2405",
+                    GenerationDiagnosticSeverity.Error,
+                    $"Backend '{profile.Capabilities.BackendId}' does not support exact-number kind '{item.Number.Kind}'.",
+                    item.Location));
+            }
+        }
+
+        foreach (var transform in definition.Transforms)
+        {
+            if (!profile.Supports(transform.Kind)) AddTransformError(profile, diagnostics, transform, "GENV2406", $"transform kind '{transform.Kind}'");
+            if (!profile.SupportsExactness(transform.Exactness)) AddTransformError(profile, diagnostics, transform, "GENV2407", $"exactness '{transform.Exactness}'");
+            if (!profile.SupportsOverflow(transform.Overflow)) AddTransformError(profile, diagnostics, transform, "GENV2407", $"overflow policy '{transform.Overflow}'");
+            if (!profile.SupportsRounding(transform.Rounding)) AddTransformError(profile, diagnostics, transform, "GENV2407", $"rounding policy '{transform.Rounding}'");
+            if (!profile.SupportsInverse(transform.Inverse)) AddTransformError(profile, diagnostics, transform, "GENV2407", $"inverse policy '{transform.Inverse}'");
+            if (!profile.SupportsComposition(transform.Composition)) AddTransformError(profile, diagnostics, transform, "GENV2407", $"composition policy '{transform.Composition}'");
+            if (transform.Capability is not null && !profile.Capabilities.Supports($"transform.external.{transform.Capability}"))
+            {
+                AddTransformError(profile, diagnostics, transform, "GENV2408", $"external evaluator capability '{transform.Capability}'");
+            }
+        }
+    }
+
+    private static void AddTransformError(
+        SemanticBackendProfile profile,
+        ICollection<GenerationDiagnostic> diagnostics,
+        SemanticTransform transform,
+        string id,
+        string unsupported) => diagnostics.Add(new GenerationDiagnostic(
+            id,
+            GenerationDiagnosticSeverity.Error,
+            $"Backend '{profile.Capabilities.BackendId}' does not support {unsupported} required by transform '{transform.Name}'.",
+            transform.Source));
+
+    private static IEnumerable<ExactNumberUse> ExactNumbers(SemanticIrDefinition definition)
+    {
+        foreach (var rule in definition.Validation.Where(static item => item.ExactNumber is not null))
+        {
+            yield return new ExactNumberUse(rule.ExactNumber!, rule.Source, $"numeric rule '{rule.Name}'");
+        }
+
+        foreach (var transform in definition.Transforms)
+        {
+            if (transform.Scale is not null) yield return new ExactNumberUse(transform.Scale, definition.Locations.Find($"{transform.Source.Pointer}/scale"), $"transform '{transform.Name}' scale");
+            if (transform.Offset is not null) yield return new ExactNumberUse(transform.Offset, definition.Locations.Find($"{transform.Source.Pointer}/offset"), $"transform '{transform.Name}' offset");
+            foreach (var item in IntervalNumbers(transform.Domain, $"{transform.Source.Pointer}/domain", definition)) yield return item;
+            foreach (var item in IntervalNumbers(transform.Range, $"{transform.Source.Pointer}/range", definition)) yield return item;
+        }
+    }
+
+    private static IEnumerable<ExactNumberUse> IntervalNumbers(SemanticNumericInterval? interval, string pointer, SemanticIrDefinition definition)
+    {
+        if (interval?.Minimum is not null) yield return new ExactNumberUse(interval.Minimum, definition.Locations.Find($"{pointer}/minimum"), "transform interval minimum");
+        if (interval?.Maximum is not null) yield return new ExactNumberUse(interval.Maximum, definition.Locations.Find($"{pointer}/maximum"), "transform interval maximum");
     }
 
     private static IEnumerable<string> IntegerComponents(SemanticExactNumber number)
@@ -107,15 +180,14 @@ public static class SemanticBackendNegotiator
     }
 
     private static void NumericLimitError(
-        SemanticIrDefinition definition,
         SemanticBackendProfile profile,
         ICollection<GenerationDiagnostic> diagnostics,
-        SemanticValidationRule rule,
+        ExactNumberUse item,
         string detail) => diagnostics.Add(new GenerationDiagnostic(
             "GENV2404",
             GenerationDiagnosticSeverity.Error,
-            $"Backend '{profile.Capabilities.BackendId}' cannot represent exact numeric rule '{rule.Name}': {detail}.",
-            definition.Locations.Find(rule.Source.Pointer)));
+            $"Backend '{profile.Capabilities.BackendId}' cannot represent {item.Description}: {detail}.",
+            item.Location));
 
     private static void ValidateTypes(
         SemanticIrDefinition definition,
@@ -141,4 +213,6 @@ public static class SemanticBackendNegotiator
     }
 
     private static string EscapePointer(string value) => value.Replace("~", "~0").Replace("/", "~1");
+
+    private sealed record ExactNumberUse(SemanticExactNumber Number, SourceLocation Location, string Description);
 }

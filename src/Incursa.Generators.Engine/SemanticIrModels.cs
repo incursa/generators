@@ -80,7 +80,15 @@ public sealed record SemanticExactNumber(
     string? Numerator = null,
     string? Denominator = null,
     int? Precision = null,
-    string? AbsoluteError = null);
+    string? AbsoluteError = null,
+    string? RelativeError = null);
+
+public sealed record SemanticNumericInterval(
+    SemanticExactNumber? Minimum,
+    SemanticExactNumber? Maximum,
+    bool MinimumInclusive,
+    bool MaximumInclusive,
+    SourceLocation Source);
 
 public enum SemanticTransformKind
 {
@@ -90,14 +98,22 @@ public enum SemanticTransformKind
 }
 
 public sealed record SemanticTransform(
+    string Name,
+    string TargetDefinitionId,
     SemanticTransformKind Kind,
     SemanticExactNumber? Scale,
     SemanticExactNumber? Offset,
     string? Capability,
     string Direction,
+    string Exactness,
     string Overflow,
     string Rounding,
-    bool ContextRequired);
+    bool ContextRequired,
+    string Inverse,
+    string Composition,
+    SemanticNumericInterval? Domain,
+    SemanticNumericInterval? Range,
+    SourceLocation Source);
 
 public sealed class SemanticIrDefinition : IEquatable<SemanticIrDefinition>
 {
@@ -114,6 +130,7 @@ public sealed class SemanticIrDefinition : IEquatable<SemanticIrDefinition>
         IEnumerable<SemanticCatalogMember> members,
         IEnumerable<SemanticCompositePart> parts,
         SemanticCompositeEncoding? encoding,
+        IEnumerable<SemanticTransform> transforms,
         IEnumerable<SemanticSourceReference> sources,
         ResolvedCapabilityProfile capabilities,
         SourceMap locations,
@@ -131,6 +148,7 @@ public sealed class SemanticIrDefinition : IEquatable<SemanticIrDefinition>
         Members = members.OrderBy(static item => item.Name, StringComparer.Ordinal).ToArray();
         Parts = parts.ToArray();
         Encoding = encoding;
+        Transforms = transforms.OrderBy(static item => item.Name, StringComparer.Ordinal).ToArray();
         Sources = sources.OrderBy(static item => item.SourceId, StringComparer.Ordinal).ThenBy(static item => item.RecordId, StringComparer.Ordinal).ToArray();
         Capabilities = capabilities;
         Locations = locations;
@@ -160,6 +178,8 @@ public sealed class SemanticIrDefinition : IEquatable<SemanticIrDefinition>
     public IReadOnlyList<SemanticCompositePart> Parts { get; }
 
     public SemanticCompositeEncoding? Encoding { get; }
+
+    public IReadOnlyList<SemanticTransform> Transforms { get; }
 
     public IReadOnlyList<SemanticSourceReference> Sources { get; }
 

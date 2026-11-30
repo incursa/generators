@@ -29,6 +29,7 @@ internal static class SemanticIrCanonicalizer
             WriteSources(writer, "sources", definition.Sources);
             writer.WritePropertyName("storage");
             WriteType(writer, definition.Storage);
+            if (definition.Transforms.Count > 0) WriteTransforms(writer, definition.Transforms);
             WriteValidation(writer, definition.Validation);
             writer.WriteString("version", SemanticIrModel.CurrentVersion);
             writer.WriteEndObject();
@@ -132,7 +133,111 @@ internal static class SemanticIrCanonicalizer
         foreach (var rule in validation)
         {
             writer.WritePropertyName(rule.Name);
-            writer.WriteRawValue(rule.CanonicalValue, skipInputValidation: true);
+            if (rule.ExactNumber is null) writer.WriteRawValue(rule.CanonicalValue, skipInputValidation: true);
+            else WriteExactNumber(writer, rule.ExactNumber);
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteTransforms(Utf8JsonWriter writer, IReadOnlyList<SemanticTransform> transforms)
+    {
+        writer.WriteStartArray("transforms");
+        foreach (var transform in transforms)
+        {
+            writer.WriteStartObject();
+            if (transform.Capability is not null) writer.WriteString("capability", transform.Capability);
+            writer.WriteString("composition", transform.Composition);
+            writer.WriteBoolean("contextRequired", transform.ContextRequired);
+            writer.WriteString("direction", transform.Direction);
+            WriteInterval(writer, "domain", transform.Domain);
+            writer.WriteString("exactness", transform.Exactness);
+            writer.WriteString("inverse", transform.Inverse);
+            writer.WriteString("kind", transform.Kind switch
+            {
+                SemanticTransformKind.Fixed => "scale",
+                SemanticTransformKind.Affine => "affine",
+                SemanticTransformKind.External => "external",
+                _ => throw new ArgumentOutOfRangeException(nameof(transforms)),
+            });
+            writer.WriteString("name", transform.Name);
+            if (transform.Offset is not null)
+            {
+                writer.WritePropertyName("offset");
+                WriteExactNumber(writer, transform.Offset);
+            }
+
+            writer.WriteString("overflow", transform.Overflow);
+            WriteInterval(writer, "range", transform.Range);
+            writer.WriteString("rounding", transform.Rounding);
+            if (transform.Scale is not null)
+            {
+                writer.WritePropertyName("scale");
+                WriteExactNumber(writer, transform.Scale);
+            }
+
+            writer.WriteString("target", transform.TargetDefinitionId);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+    }
+
+    private static void WriteInterval(Utf8JsonWriter writer, string name, SemanticNumericInterval? interval)
+    {
+        writer.WritePropertyName(name);
+        if (interval is null)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+
+        writer.WriteStartObject();
+        if (interval.Maximum is not null)
+        {
+            writer.WritePropertyName("maximum");
+            WriteExactNumber(writer, interval.Maximum);
+        }
+
+        writer.WriteBoolean("maximumInclusive", interval.MaximumInclusive);
+        if (interval.Minimum is not null)
+        {
+            writer.WritePropertyName("minimum");
+            WriteExactNumber(writer, interval.Minimum);
+        }
+
+        writer.WriteBoolean("minimumInclusive", interval.MinimumInclusive);
+        writer.WriteEndObject();
+    }
+
+    private static void WriteExactNumber(Utf8JsonWriter writer, SemanticExactNumber number)
+    {
+        writer.WriteStartObject();
+        switch (number.Kind)
+        {
+            case SemanticExactNumberKind.Integer:
+                writer.WriteString("kind", "integer");
+                writer.WriteString("value", number.Value);
+                break;
+            case SemanticExactNumberKind.Decimal:
+                writer.WriteString("coefficient", number.Coefficient);
+                writer.WriteString("kind", "decimal");
+                writer.WriteNumber("scale", number.Scale!.Value);
+                break;
+            case SemanticExactNumberKind.Rational:
+                writer.WriteString("denominator", number.Denominator);
+                writer.WriteString("kind", "rational");
+                writer.WriteString("numerator", number.Numerator);
+                break;
+            case SemanticExactNumberKind.Approximate:
+                if (number.AbsoluteError is not null) writer.WriteString("absoluteError", number.AbsoluteError);
+                writer.WriteString("kind", "approximate");
+                writer.WriteNumber("precision", number.Precision!.Value);
+                if (number.RelativeError is not null) writer.WriteString("relativeError", number.RelativeError);
+                writer.WriteString("value", number.Value);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(number));
         }
 
         writer.WriteEndObject();
