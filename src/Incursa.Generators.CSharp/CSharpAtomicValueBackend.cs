@@ -17,9 +17,17 @@ using Incursa.Generators.Engine;
 /// <summary>Reference C# lowering for portable Generator v2 atomic values.</summary>
 public sealed class CSharpAtomicValueBackend : SemanticIrBackend
 {
+    private readonly CSharpTargetCapabilities target;
+
     public CSharpAtomicValueBackend()
-        : base(CreateProfile())
+        : this(default)
     {
+    }
+
+    public CSharpAtomicValueBackend(CSharpTargetCapabilities target)
+        : base(CreateProfile(target))
+    {
+        this.target = target;
     }
 
     protected override IReadOnlyList<GeneratedArtifact> EmitValidated(
@@ -45,7 +53,7 @@ public sealed class CSharpAtomicValueBackend : SemanticIrBackend
             }
 
             names.Add(loweredName.FullName, definition);
-            if (CSharpAtomicValueEmitter.TryEmit(definition, loweredName, diagnostics, out var content))
+            if (CSharpAtomicValueEmitter.TryEmit(definition, loweredName, target, diagnostics, out var content))
             {
                 artifacts.Add(new GeneratedArtifact(loweredName.RelativePath, content, definitionId: definition.Id));
             }
@@ -59,9 +67,9 @@ public sealed class CSharpAtomicValueBackend : SemanticIrBackend
     internal IReadOnlyList<GeneratedArtifact> EmitFamily(SemanticIrModel model, ICollection<GenerationDiagnostic> diagnostics, CancellationToken cancellationToken) =>
         EmitValidated(model, diagnostics, cancellationToken);
 
-    internal static SemanticBackendProfile CreateProfile()
+    internal static SemanticBackendProfile CreateProfile(CSharpTargetCapabilities target = default)
     {
-        var capabilities = new[]
+        var capabilities = new List<string>
         {
             "value.validation",
             "value.normalization",
@@ -84,6 +92,7 @@ public sealed class CSharpAtomicValueBackend : SemanticIrBackend
             "value.quantity.kinds",
             "value.quantity.compatibility",
         };
+        if (target.SpanFormatting) capabilities.Add("value.formatting.span");
         var mappings = new Dictionary<SemanticPrimitiveKind, string>
         {
             [SemanticPrimitiveKind.String] = "string",
@@ -147,6 +156,7 @@ internal static class CSharpAtomicValueEmitter
     public static bool TryEmit(
         SemanticIrDefinition definition,
         LoweredName name,
+        CSharpTargetCapabilities target,
         ICollection<GenerationDiagnostic> diagnostics,
         out string content)
     {
@@ -173,6 +183,11 @@ internal static class CSharpAtomicValueEmitter
             interfaces.Add($"global::System.IComparable<{name.TypeName}>");
             interfaces.Add("global::System.IComparable");
         }
+        var modern = definition.Capabilities.IsEnabled("formatting.span");
+        if (modern && target.SpanFormatting) interfaces.Add("global::System.ISpanFormattable");
+        if (modern && target.SpanParsing) interfaces.Add($"global::System.ISpanParsable<{name.TypeName}>");
+        if (modern && target.Utf8Formatting) interfaces.Add("global::System.IUtf8SpanFormattable");
+        if (modern && target.Utf8Parsing) interfaces.Add($"global::System.IUtf8SpanParsable<{name.TypeName}>");
 
         builder.AppendLine("[global::System.CodeDom.Compiler.GeneratedCode(\"Incursa.Generators\", \"2.0\")]");
         builder.Append("public readonly partial struct ").Append(name.TypeName);
@@ -182,8 +197,8 @@ internal static class CSharpAtomicValueEmitter
         EmitNormalization(builder, definition, primitive, storage);
         EmitValidation(builder, definition, primitive, storage);
         EmitFactories(builder, definition, primitive, storage, name.TypeName);
-        EmitParsing(builder, definition, primitive, storage, name.TypeName);
-        EmitFormatting(builder, definition, primitive, name.TypeName);
+        EmitParsing(builder, definition, primitive, storage, name.TypeName, target);
+        EmitFormatting(builder, definition, primitive, name.TypeName, target);
         EmitEquality(builder, definition, primitive, name.TypeName);
         EmitConversions(builder, definition, storage, name.TypeName);
         builder.AppendLine("}");
@@ -411,7 +426,7 @@ internal static class CSharpAtomicValueEmitter
         }
     }
 
-    private static void EmitParsing(StringBuilder builder, SemanticIrDefinition definition, SemanticPrimitiveKind primitive, string storage, string typeName)
+    private static void EmitParsing(StringBuilder builder, SemanticIrDefinition definition, SemanticPrimitiveKind primitive, string storage, string typeName, CSharpTargetCapabilities target)
     {
         builder.Append("    private static bool TryParseStorage(string? text, out ").Append(storage).AppendLine(" value)")
             .AppendLine("    {")
@@ -453,13 +468,63 @@ internal static class CSharpAtomicValueEmitter
                 .AppendLine("    }")
                 .AppendLine();
         }
+
+        if (definition.Capabilities.IsEnabled("formatting.span") && target.SpanParsing)
+        {
+            builder.Append("    public static ").Append(typeName).AppendLine(" Parse(string text, global::System.IFormatProvider? provider) => Parse(text);")
+                .Append("    public static bool TryParse(string? text, global::System.IFormatProvider? provider, out ").Append(typeName).AppendLine(" result) => TryParse(text, out result);")
+                .Append("    public static ").Append(typeName).AppendLine(" Parse(global::System.ReadOnlySpan<char> text, global::System.IFormatProvider? provider)")
+                .AppendLine("    {")
+                .AppendLine("        if (!TryParse(text, provider, out var result)) throw new global::System.FormatException(\"Input is not a valid canonical atomic value.\");")
+                .AppendLine("        return result;")
+                .AppendLine("    }")
+                .Append("    public static bool TryParse(global::System.ReadOnlySpan<char> text, global::System.IFormatProvider? provider, out ").Append(typeName).AppendLine(" result) => TryParse(text.ToString(), out result);")
+                .AppendLine();
+        }
+
+        if (definition.Capabilities.IsEnabled("formatting.span") && target.Utf8Parsing)
+        {
+            builder.Append("    public static ").Append(typeName).AppendLine(" Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider)")
+                .AppendLine("    {")
+                .AppendLine("        if (!TryParse(utf8Text, provider, out var result)) throw new global::System.FormatException(\"Input is not a valid canonical atomic value.\");")
+                .AppendLine("        return result;")
+                .AppendLine("    }")
+                .Append("    public static bool TryParse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider, out ").Append(typeName).AppendLine(" result) =>")
+                .AppendLine("        TryParse(global::System.Text.Encoding.UTF8.GetString(utf8Text), out result);")
+                .AppendLine();
+        }
     }
 
-    private static void EmitFormatting(StringBuilder builder, SemanticIrDefinition definition, SemanticPrimitiveKind primitive, string typeName)
+    private static void EmitFormatting(StringBuilder builder, SemanticIrDefinition definition, SemanticPrimitiveKind primitive, string typeName, CSharpTargetCapabilities target)
     {
         if (!definition.Capabilities.IsEnabled("formatting.canonical")) return;
         builder.Append("    public override string ToString() => ").Append(FormatExpression(primitive, "this.Value")).AppendLine(";")
             .AppendLine();
+        if (!definition.Capabilities.IsEnabled("formatting.span")) return;
+        if (target.SpanFormatting)
+        {
+            builder.AppendLine("    public string ToString(string? format, global::System.IFormatProvider? provider) => ToString();")
+                .AppendLine("    public bool TryFormat(global::System.Span<char> destination, out int charsWritten, global::System.ReadOnlySpan<char> format, global::System.IFormatProvider? provider)")
+                .AppendLine("    {")
+                .AppendLine("        var canonical = ToString();")
+                .AppendLine("        var source = global::System.MemoryExtensions.AsSpan(canonical);")
+                .AppendLine("        if (!source.TryCopyTo(destination)) { charsWritten = 0; return false; }")
+                .AppendLine("        charsWritten = canonical.Length; return true;")
+                .AppendLine("    }")
+                .AppendLine();
+        }
+
+        if (target.Utf8Formatting)
+        {
+            builder.AppendLine("    public bool TryFormat(global::System.Span<byte> utf8Destination, out int bytesWritten, global::System.ReadOnlySpan<char> format, global::System.IFormatProvider? provider)")
+                .AppendLine("    {")
+                .AppendLine("        var canonical = ToString();")
+                .AppendLine("        var required = global::System.Text.Encoding.UTF8.GetByteCount(canonical);")
+                .AppendLine("        if (required > utf8Destination.Length) { bytesWritten = 0; return false; }")
+                .AppendLine("        bytesWritten = global::System.Text.Encoding.UTF8.GetBytes(global::System.MemoryExtensions.AsSpan(canonical), utf8Destination); return true;")
+                .AppendLine("    }")
+                .AppendLine();
+        }
     }
 
     private static void EmitEquality(StringBuilder builder, SemanticIrDefinition definition, SemanticPrimitiveKind primitive, string typeName)

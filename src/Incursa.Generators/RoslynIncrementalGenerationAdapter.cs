@@ -11,6 +11,7 @@ using Microsoft.CodeAnalysis.Text;
 public sealed class RoslynIncrementalGenerationAdapter<T> : IIncrementalGenerator
 {
     private readonly DeterministicGenerationEngine<T> engine;
+    private readonly Func<CSharpTargetCapabilities, DeterministicGenerationEngine<T>>? targetAwareEngineFactory;
     private readonly string[] candidateSuffixes;
     private readonly string[] requiredCapabilities;
 
@@ -30,6 +31,15 @@ public sealed class RoslynIncrementalGenerationAdapter<T> : IIncrementalGenerato
         this.requiredCapabilities = (requiredCapabilities ?? Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(static item => item, StringComparer.Ordinal).ToArray();
     }
 
+    public RoslynIncrementalGenerationAdapter(
+        Func<CSharpTargetCapabilities, DeterministicGenerationEngine<T>> targetAwareEngineFactory,
+        IEnumerable<string> candidateSuffixes,
+        IEnumerable<string>? requiredCapabilities = null)
+        : this(targetAwareEngineFactory?.Invoke(default) ?? throw new ArgumentNullException(nameof(targetAwareEngineFactory)), candidateSuffixes, requiredCapabilities)
+    {
+        this.targetAwareEngineFactory = targetAwareEngineFactory;
+    }
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var projectDirectory = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
@@ -45,18 +55,30 @@ public sealed class RoslynIncrementalGenerationAdapter<T> : IIncrementalGenerato
             .Select(static (definitions, _) => new RoslynDefinitionBatch(definitions))
             .WithComparer(EqualityComparer<RoslynDefinitionBatch>.Default);
 
-        context.RegisterSourceOutput(inputs, (productionContext, definitions) =>
+        if (targetAwareEngineFactory is null)
         {
-            var result = engine.Generate(
-                new GenerationRequest(definitions.Definitions, requiredCapabilities),
-                productionContext.CancellationToken);
-            foreach (var diagnostic in result.Diagnostics)
-            {
-                productionContext.ReportDiagnostic(ToRoslynDiagnostic(diagnostic, definitions));
-            }
+            context.RegisterSourceOutput(inputs, (productionContext, definitions) => Generate(productionContext, definitions, engine));
+            return;
+        }
 
-            if (result.Success) RoslynArtifactDelivery.AddSources(productionContext, result);
-        });
+        var target = context.CompilationProvider
+            .Select(static (compilation, _) => CSharpConsumerCapabilities.Detect(compilation, int.MaxValue).ToFormattingCapabilities())
+            .WithComparer(EqualityComparer<CSharpTargetCapabilities>.Default);
+        context.RegisterSourceOutput(inputs.Combine(target), (productionContext, pair) =>
+            Generate(productionContext, pair.Left, targetAwareEngineFactory(pair.Right)));
+    }
+
+    private void Generate(SourceProductionContext productionContext, RoslynDefinitionBatch definitions, DeterministicGenerationEngine<T> selectedEngine)
+    {
+        var result = selectedEngine.Generate(
+            new GenerationRequest(definitions.Definitions, requiredCapabilities),
+            productionContext.CancellationToken);
+        foreach (var diagnostic in result.Diagnostics)
+        {
+            productionContext.ReportDiagnostic(ToRoslynDiagnostic(diagnostic, definitions));
+        }
+
+        if (result.Success) RoslynArtifactDelivery.AddSources(productionContext, result);
     }
 
     private bool IsCandidate(AdditionalText text) =>

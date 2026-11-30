@@ -16,9 +16,17 @@ using Incursa.Generators.Engine;
 /// <summary>Reference C# lowering for portable Generator v2 rich catalogs.</summary>
 public sealed class CSharpCatalogValueBackend : SemanticIrBackend
 {
+    private readonly CSharpTargetCapabilities target;
+
     public CSharpCatalogValueBackend()
-        : base(CreateProfile())
+        : this(default)
     {
+    }
+
+    public CSharpCatalogValueBackend(CSharpTargetCapabilities target)
+        : base(CreateProfile(target))
+    {
+        this.target = target;
     }
 
     protected override IReadOnlyList<GeneratedArtifact> EmitValidated(
@@ -41,7 +49,7 @@ public sealed class CSharpCatalogValueBackend : SemanticIrBackend
             }
 
             names.Add(lowered.FullName, definition);
-            if (CSharpCatalogValueEmitter.TryEmit(definition, lowered, diagnostics, out var content))
+            if (CSharpCatalogValueEmitter.TryEmit(definition, lowered, target, diagnostics, out var content))
             {
                 artifacts.Add(new GeneratedArtifact(lowered.RelativePath.Replace(".atomic.g.cs", ".catalog.g.cs"), content, definitionId: definition.Id));
             }
@@ -55,9 +63,9 @@ public sealed class CSharpCatalogValueBackend : SemanticIrBackend
     internal IReadOnlyList<GeneratedArtifact> EmitFamily(SemanticIrModel model, ICollection<GenerationDiagnostic> diagnostics, CancellationToken cancellationToken) =>
         EmitValidated(model, diagnostics, cancellationToken);
 
-    internal static SemanticBackendProfile CreateProfile()
+    internal static SemanticBackendProfile CreateProfile(CSharpTargetCapabilities target = default)
     {
-        var capabilities = new[]
+        var capabilities = new List<string>
         {
             "value.validation", "value.normalization", "value.parsing.parse", "value.parsing.tryParse",
             "value.formatting.canonical", "value.operators.equality", "value.operators.ordering",
@@ -66,14 +74,21 @@ public sealed class CSharpCatalogValueBackend : SemanticIrBackend
             "value.metadata.deprecationHistory", "value.metadata.provenance",
             "value.catalog.matching", "value.catalog.search", "value.catalog.history",
         };
+        if (target.SpanFormatting) capabilities.Add("value.formatting.span");
         var mappings = new Dictionary<SemanticPrimitiveKind, string>
         {
-            [SemanticPrimitiveKind.String] = "string", [SemanticPrimitiveKind.Boolean] = "bool",
-            [SemanticPrimitiveKind.Int8] = "sbyte", [SemanticPrimitiveKind.Int16] = "short",
-            [SemanticPrimitiveKind.Int32] = "int", [SemanticPrimitiveKind.Int64] = "long",
-            [SemanticPrimitiveKind.UInt8] = "byte", [SemanticPrimitiveKind.UInt16] = "ushort",
-            [SemanticPrimitiveKind.UInt32] = "uint", [SemanticPrimitiveKind.UInt64] = "ulong",
-            [SemanticPrimitiveKind.Guid] = "global::System.Guid", [SemanticPrimitiveKind.Decimal] = "decimal",
+            [SemanticPrimitiveKind.String] = "string",
+            [SemanticPrimitiveKind.Boolean] = "bool",
+            [SemanticPrimitiveKind.Int8] = "sbyte",
+            [SemanticPrimitiveKind.Int16] = "short",
+            [SemanticPrimitiveKind.Int32] = "int",
+            [SemanticPrimitiveKind.Int64] = "long",
+            [SemanticPrimitiveKind.UInt8] = "byte",
+            [SemanticPrimitiveKind.UInt16] = "ushort",
+            [SemanticPrimitiveKind.UInt32] = "uint",
+            [SemanticPrimitiveKind.UInt64] = "ulong",
+            [SemanticPrimitiveKind.Guid] = "global::System.Guid",
+            [SemanticPrimitiveKind.Decimal] = "decimal",
         };
         return new SemanticBackendProfile(
             new BackendCapabilityProfile("csharp.catalog", "2.0", capabilities),
@@ -88,6 +103,7 @@ internal static class CSharpCatalogValueEmitter
     public static bool TryEmit(
         SemanticIrDefinition definition,
         CSharpAtomicValueEmitter.LoweredName name,
+        CSharpTargetCapabilities target,
         ICollection<GenerationDiagnostic> diagnostics,
         out string content)
     {
@@ -105,9 +121,14 @@ internal static class CSharpCatalogValueEmitter
         if (definition.Capabilities.IsEnabled("integrations.json"))
             builder.Append("[global::System.Text.Json.Serialization.JsonConverter(typeof(").Append(name.TypeName).AppendLine("JsonConverter))]");
         builder.AppendLine("[global::System.CodeDom.Compiler.GeneratedCode(\"Incursa.Generators\", \"2.0\")]");
+        var interfaces = new List<string> { $"global::System.IEquatable<{name.TypeName}>", $"global::System.IComparable<{name.TypeName}>", "global::System.IComparable" };
+        var modern = definition.Capabilities.IsEnabled("formatting.span");
+        if (modern && target.SpanFormatting) interfaces.Add("global::System.ISpanFormattable");
+        if (modern && target.SpanParsing) interfaces.Add($"global::System.ISpanParsable<{name.TypeName}>");
+        if (modern && target.Utf8Formatting) interfaces.Add("global::System.IUtf8SpanFormattable");
+        if (modern && target.Utf8Parsing) interfaces.Add($"global::System.IUtf8SpanParsable<{name.TypeName}>");
         builder.Append("public readonly partial struct ").Append(name.TypeName)
-            .Append(" : global::System.IEquatable<").Append(name.TypeName).Append(">, global::System.IComparable<")
-            .Append(name.TypeName).AppendLine(">, global::System.IComparable")
+            .Append(" : ").AppendLine(string.Join(", ", interfaces))
             .AppendLine("{")
             .AppendLine("    private readonly int index;")
             .Append("    private ").Append(name.TypeName).AppendLine("(int index) => this.index = index;").AppendLine();
@@ -115,8 +136,9 @@ internal static class CSharpCatalogValueEmitter
         EmitTables(builder, definition, storage, storageType);
         EmitMembers(builder, definition, name.TypeName);
         EmitProperties(builder, definition, storage, storageType, name.TypeName);
-        EmitParsing(builder, definition, storage, storageType, name.TypeName);
+        EmitParsing(builder, definition, storage, storageType, name.TypeName, target);
         EmitCatalogBehavior(builder, definition, name.TypeName);
+        EmitModernFormatting(builder, definition, name.TypeName, target);
         EmitEquality(builder, name.TypeName);
         builder.AppendLine("}");
         if (definition.Capabilities.IsEnabled("integrations.typeConverter")) EmitTypeConverter(builder, name.TypeName);
@@ -286,7 +308,7 @@ internal static class CSharpCatalogValueEmitter
         b.AppendLine();
     }
 
-    private static void EmitParsing(StringBuilder b, SemanticIrDefinition d, SemanticPrimitiveKind storage, string storageType, string typeName)
+    private static void EmitParsing(StringBuilder b, SemanticIrDefinition d, SemanticPrimitiveKind storage, string storageType, string typeName, CSharpTargetCapabilities target)
     {
         b.Append("    public static bool TryParse(string? value, out ").Append(typeName).AppendLine(" result)")
             .AppendLine("    {")
@@ -317,6 +339,73 @@ internal static class CSharpCatalogValueEmitter
             .AppendLine("        global::System.ArgumentNullException.ThrowIfNull(value);")
             .AppendLine("        return TryParse(value, out var result) ? result : throw new global::System.FormatException(\"The value is not a declared catalog identity.\");")
             .AppendLine("    }").AppendLine();
+        if (d.Capabilities.IsEnabled("formatting.span") && target.SpanParsing)
+        {
+            b.Append("    public static ").Append(typeName).AppendLine(" Parse(string value, global::System.IFormatProvider? provider) => Parse(value);")
+                .Append("    public static bool TryParse(string? value, global::System.IFormatProvider? provider, out ").Append(typeName).AppendLine(" result) => TryParse(value, out result);")
+                .Append("    public static ").Append(typeName).AppendLine(" Parse(global::System.ReadOnlySpan<char> value, global::System.IFormatProvider? provider)")
+                .AppendLine("    {")
+                .AppendLine("        if (!TryParse(value, provider, out var result)) throw new global::System.FormatException(\"The value is not a declared catalog identity.\");")
+                .AppendLine("        return result;")
+                .AppendLine("    }");
+            if (storage == SemanticPrimitiveKind.String)
+            {
+                var comparison = d.Parsing.Comparison == "ordinalIgnoreCase" ? "OrdinalIgnoreCase" : "Ordinal";
+                b.Append("    public static bool TryParse(global::System.ReadOnlySpan<char> value, global::System.IFormatProvider? provider, out ").Append(typeName).AppendLine(" result)")
+                    .AppendLine("    {")
+                    .AppendLine("        result = default;");
+                if (d.Parsing.Trim) b.AppendLine("        value = global::System.MemoryExtensions.Trim(value);");
+                b.AppendLine("        if (value.Length == 0) return false;")
+                    .AppendLine("        for (var i = 1; i < Identities.Length; i++)")
+                    .AppendLine("        {")
+                    .Append("            if (global::System.MemoryExtensions.Equals(value, global::System.MemoryExtensions.AsSpan(Identities[i]), global::System.StringComparison.").Append(comparison).AppendLine(")) { result = new(i); return true; }");
+                foreach (var (member, i) in d.Members.Select((member, index) => (member, index + 1)))
+                    foreach (var alias in member.ParseAliases)
+                        b.Append("            if (global::System.MemoryExtensions.Equals(value, global::System.MemoryExtensions.AsSpan(").Append(PortableCSharpEmission.StringLiteral(alias.Value)).Append("), global::System.StringComparison.").Append(comparison).Append(")) { result = new(").Append(i).AppendLine("); return true; }");
+                b.AppendLine("        }").AppendLine("        return false;").AppendLine("    }").AppendLine();
+            }
+            else
+            {
+                b.Append("    public static bool TryParse(global::System.ReadOnlySpan<char> value, global::System.IFormatProvider? provider, out ").Append(typeName).AppendLine(" result) => TryParse(value.ToString(), out result);").AppendLine();
+            }
+        }
+        if (d.Capabilities.IsEnabled("formatting.span") && target.Utf8Parsing)
+        {
+            b.Append("    public static ").Append(typeName).AppendLine(" Parse(global::System.ReadOnlySpan<byte> value, global::System.IFormatProvider? provider)")
+                .AppendLine("    {")
+                .AppendLine("        if (!TryParse(value, provider, out var result)) throw new global::System.FormatException(\"The value is not a declared catalog identity.\");")
+                .AppendLine("        return result;")
+                .AppendLine("    }")
+                .Append("    public static bool TryParse(global::System.ReadOnlySpan<byte> value, global::System.IFormatProvider? provider, out ").Append(typeName).AppendLine(" result) => TryParse(global::System.Text.Encoding.UTF8.GetString(value), out result);")
+                .AppendLine();
+        }
+    }
+
+    private static void EmitModernFormatting(StringBuilder b, SemanticIrDefinition d, string typeName, CSharpTargetCapabilities target)
+    {
+        if (!d.Capabilities.IsEnabled("formatting.span")) return;
+        if (target.SpanFormatting)
+        {
+            b.AppendLine("    public string ToString(string? format, global::System.IFormatProvider? provider) => ToString();")
+                .AppendLine("    public bool TryFormat(global::System.Span<char> destination, out int charsWritten, global::System.ReadOnlySpan<char> format, global::System.IFormatProvider? provider)")
+                .AppendLine("    {")
+                .AppendLine("        var canonical = ToString();")
+                .AppendLine("        var source = global::System.MemoryExtensions.AsSpan(canonical);")
+                .AppendLine("        if (!source.TryCopyTo(destination)) { charsWritten = 0; return false; }")
+                .AppendLine("        charsWritten = canonical.Length; return true;")
+                .AppendLine("    }");
+        }
+        if (target.Utf8Formatting)
+        {
+            b.AppendLine("    public bool TryFormat(global::System.Span<byte> destination, out int bytesWritten, global::System.ReadOnlySpan<char> format, global::System.IFormatProvider? provider)")
+                .AppendLine("    {")
+                .AppendLine("        var canonical = ToString();")
+                .AppendLine("        var required = global::System.Text.Encoding.UTF8.GetByteCount(canonical);")
+                .AppendLine("        if (required > destination.Length) { bytesWritten = 0; return false; }")
+                .AppendLine("        bytesWritten = global::System.Text.Encoding.UTF8.GetBytes(global::System.MemoryExtensions.AsSpan(canonical), destination); return true;")
+                .AppendLine("    }");
+        }
+        b.AppendLine();
     }
 
     private static void EmitCatalogBehavior(StringBuilder b, SemanticIrDefinition d, string typeName)
@@ -344,10 +433,10 @@ internal static class CSharpCatalogValueEmitter
                 .AppendLine("        global::System.ArgumentNullException.ThrowIfNull(value);")
                 .AppendLine("        result = default;");
             foreach (var (member, index) in d.Members.Select((member, index) => (member, index + 1)))
-            foreach (var identity in member.AuthorityIdentities)
-            {
-                b.Append("        if (global::System.String.Equals(authority, ").Append(PortableCSharpEmission.StringLiteral(identity.Authority)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(scheme, ").Append(PortableCSharpEmission.StringLiteral(identity.Scheme)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(value, ").Append(PortableCSharpEmission.StringLiteral(identity.Value)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(instance, ").Append(identity.Instance is null ? "null" : PortableCSharpEmission.StringLiteral(identity.Instance)).Append(", global::System.StringComparison.Ordinal)) { result = new(").Append(index).AppendLine("); return true; }");
-            }
+                foreach (var identity in member.AuthorityIdentities)
+                {
+                    b.Append("        if (global::System.String.Equals(authority, ").Append(PortableCSharpEmission.StringLiteral(identity.Authority)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(scheme, ").Append(PortableCSharpEmission.StringLiteral(identity.Scheme)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(value, ").Append(PortableCSharpEmission.StringLiteral(identity.Value)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(instance, ").Append(identity.Instance is null ? "null" : PortableCSharpEmission.StringLiteral(identity.Instance)).Append(", global::System.StringComparison.Ordinal)) { result = new(").Append(index).AppendLine("); return true; }");
+                }
             b.AppendLine("        return false;").AppendLine("    }")
                 .Append("    public static bool TryResolveAuthorityIdentity(string authority, string scheme, string value, out ").Append(typeName).AppendLine(" result) => TryResolveAuthorityIdentity(authority, scheme, value, null, out result);").AppendLine();
         }
@@ -501,18 +590,34 @@ internal static class CSharpCatalogValueEmitter
     {
         type = kind switch
         {
-            SemanticPrimitiveKind.String => "string", SemanticPrimitiveKind.Boolean => "bool",
-            SemanticPrimitiveKind.Int8 => "sbyte", SemanticPrimitiveKind.Int16 => "short", SemanticPrimitiveKind.Int32 => "int", SemanticPrimitiveKind.Int64 => "long",
-            SemanticPrimitiveKind.UInt8 => "byte", SemanticPrimitiveKind.UInt16 => "ushort", SemanticPrimitiveKind.UInt32 => "uint", SemanticPrimitiveKind.UInt64 => "ulong",
-            SemanticPrimitiveKind.Decimal => "decimal", SemanticPrimitiveKind.Guid => "global::System.Guid", _ => string.Empty,
+            SemanticPrimitiveKind.String => "string",
+            SemanticPrimitiveKind.Boolean => "bool",
+            SemanticPrimitiveKind.Int8 => "sbyte",
+            SemanticPrimitiveKind.Int16 => "short",
+            SemanticPrimitiveKind.Int32 => "int",
+            SemanticPrimitiveKind.Int64 => "long",
+            SemanticPrimitiveKind.UInt8 => "byte",
+            SemanticPrimitiveKind.UInt16 => "ushort",
+            SemanticPrimitiveKind.UInt32 => "uint",
+            SemanticPrimitiveKind.UInt64 => "ulong",
+            SemanticPrimitiveKind.Decimal => "decimal",
+            SemanticPrimitiveKind.Guid => "global::System.Guid",
+            _ => string.Empty,
         };
         return type.Length > 0;
     }
 
     private static string JsonGetter(SemanticPrimitiveKind kind) => kind switch
     {
-        SemanticPrimitiveKind.Int8 => "SByte", SemanticPrimitiveKind.Int16 => "Int16", SemanticPrimitiveKind.Int32 => "Int32", SemanticPrimitiveKind.Int64 => "Int64",
-        SemanticPrimitiveKind.UInt8 => "Byte", SemanticPrimitiveKind.UInt16 => "UInt16", SemanticPrimitiveKind.UInt32 => "UInt32", SemanticPrimitiveKind.UInt64 => "UInt64", _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        SemanticPrimitiveKind.Int8 => "SByte",
+        SemanticPrimitiveKind.Int16 => "Int16",
+        SemanticPrimitiveKind.Int32 => "Int32",
+        SemanticPrimitiveKind.Int64 => "Int64",
+        SemanticPrimitiveKind.UInt8 => "Byte",
+        SemanticPrimitiveKind.UInt16 => "UInt16",
+        SemanticPrimitiveKind.UInt32 => "UInt32",
+        SemanticPrimitiveKind.UInt64 => "UInt64",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
     private static string TableName(string name) => "Metadata_" + PortableCSharpEmission.Identifier(ToPascal(name));

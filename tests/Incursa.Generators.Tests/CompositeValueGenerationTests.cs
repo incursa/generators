@@ -196,6 +196,34 @@ public sealed class CompositeValueGenerationTests
         result.Diagnostics.Any(item => string.Equals(item.Id, "GENV2531", StringComparison.Ordinal) && item.RelatedLocations?.Count == 1).ShouldBeTrue();
     }
 
+    [Fact]
+    public void Composite_modern_interfaces_compile_and_format_canonical_value()
+    {
+        const string definition = """
+            {"schemaVersion":"2.0","family":"composite","id":"Fixtures.Composite.ModernPair",
+             "capabilityProfile":{"name":"composite.standard","version":"2.0","overrides":{"formatting.span":true}},
+             "parts":[{"name":"left","type":"string"},{"name":"right","type":"string"}],
+             "encoding":{"kind":"delimited","delimiter":":"}}
+            """;
+        var target = new CSharpTargetCapabilities(true, true, true, true);
+        var engine = new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), new CSharpCompositeValueBackend(target));
+        var result = engine.Generate(new GenerationRequest(new DefinitionBatch([new DefinitionInput("modern.composite.json", definition)])));
+        result.Diagnostics.ShouldBeEmpty();
+        const string probe = """
+            namespace Fixtures.Composite;
+            public static class ModernCompositeProbe
+            {
+                public static void Run()
+                {
+                    var value = ModernPair.Parse(System.MemoryExtensions.AsSpan("A:B"), null);
+                    System.Span<char> chars = stackalloc char[3];
+                    if (!value.TryFormat(chars, out var count, default, null) || count != 3) throw new System.Exception("format failed");
+                }
+            }
+            """;
+        CompileAndInvoke(result.Artifacts.Select(static item => item.Content).ToArray(), probe, "Fixtures.Composite.ModernCompositeProbe");
+    }
+
     private static IReadOnlyList<string> GenerateComposite(params (string Path, string Content)[] inputs)
     {
         var result = RunComposite(inputs);

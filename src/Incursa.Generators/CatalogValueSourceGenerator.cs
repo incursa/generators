@@ -9,9 +9,8 @@ public sealed class CatalogValueSourceGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var engine = new DeterministicGenerationEngine<SemanticIrModel>(
-            new SemanticIrFrontend(),
-            new CSharpCatalogValueBackend());
-        new RoslynIncrementalGenerationAdapter<SemanticIrModel>(engine, new[] { ".catalog.json" }).Initialize(context);
+        new RoslynIncrementalGenerationAdapter<SemanticIrModel>(
+            target => new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), new CSharpCatalogValueBackend(target)),
+            new[] { ".catalog.json" }).Initialize(context);
     }
 }

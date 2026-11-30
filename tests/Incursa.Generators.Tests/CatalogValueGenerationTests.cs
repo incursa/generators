@@ -265,6 +265,41 @@ public sealed class CatalogValueGenerationTests
         result.Diagnostics.Count(item => string.Equals(item.Id, "GENV2523", StringComparison.Ordinal)).ShouldBe(2);
     }
 
+    [Fact]
+    public void Catalog_modern_interfaces_compile_and_span_format_preserves_identity()
+    {
+        const string definition = """
+            {"schemaVersion":"2.0","family":"catalog","id":"Fixtures.Catalog.ModernCurrency",
+             "capabilityProfile":{"name":"catalog.standard","version":"2.0","overrides":{"formatting.span":true}},
+             "parsing":{"comparison":"ordinalIgnoreCase","trim":true},"values":{"USD":{"identity":"USD"}}}
+            """;
+        var target = new CSharpTargetCapabilities(true, true, true, true);
+        var engine = new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), new CSharpCatalogValueBackend(target));
+        var result = engine.Generate(new GenerationRequest(new DefinitionBatch([new DefinitionInput("modern.catalog.json", definition)])));
+        result.Diagnostics.ShouldBeEmpty();
+        const string probe = """
+            namespace Fixtures.Catalog;
+            public static class ModernCatalogProbe
+            {
+                public static void Run()
+                {
+                    System.Span<char> chars = stackalloc char[3];
+                    if (!ModernCurrency.USD.TryFormat(chars, out var count, default, null) || count != 3) throw new System.Exception("format failed");
+                    if (ModernCurrency.Parse(System.MemoryExtensions.AsSpan(" usd "), null) != ModernCurrency.USD) throw new System.Exception("parse failed");
+                    _ = ModernCurrency.TryParse(System.MemoryExtensions.AsSpan("USD"), null, out _);
+                    var before = System.GC.GetAllocatedBytesForCurrentThread();
+                    for (var i = 0; i < 1000; i++)
+                    {
+                        if (!ModernCurrency.USD.TryFormat(chars, out _, default, null)) throw new System.Exception("format benchmark failed");
+                        if (!ModernCurrency.TryParse(System.MemoryExtensions.AsSpan("USD"), null, out _)) throw new System.Exception("parse benchmark failed");
+                    }
+                    if (System.GC.GetAllocatedBytesForCurrentThread() != before) throw new System.Exception("catalog span path allocated");
+                }
+            }
+            """;
+        CompileAndInvoke(result.Artifacts.Single().Content, probe, "Fixtures.Catalog.ModernCatalogProbe");
+    }
+
     private static string Generate(params (string Path, string Content)[] inputs)
     {
         var result = Run(inputs);
