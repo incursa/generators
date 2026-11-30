@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "2.0",
+  "family": "composite",
+  "id": "Incursa.Generators.PackageOnlyConsumer.PortableComposite",
+  "parts": [
+    { "name": "order", "type": { "definition": "Incursa.Generators.PackageOnlyConsumer.AtomicOrderId" } },
+    { "name": "scope", "type": "string" },
+    { "name": "qualifier", "type": "string", "optional": true }
+  ],
+  "encoding": {
+    "kind": "delimited",
+    "delimiter": "~",
+    "escape": "percent",
+    "version": "1",
+    "ordering": "definition",
+    "normalization": "trim",
+    "maximumLength": 128,
+    "jsonRepresentation": "scalar"
+  }
+}

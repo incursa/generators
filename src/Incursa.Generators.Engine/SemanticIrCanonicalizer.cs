@@ -125,8 +125,11 @@ internal static class SemanticIrCanonicalizer
         writer.WriteStartObject();
         writer.WriteString("delimiter", encoding.Delimiter);
         writer.WriteString("escape", encoding.Escape);
+        writer.WriteString("jsonRepresentation", encoding.JsonRepresentation);
         writer.WriteString("kind", encoding.Kind);
         if (encoding.MaximumLength is not null) writer.WriteNumber("maximumLength", encoding.MaximumLength.Value);
+        writer.WriteString("normalization", encoding.Normalization);
+        writer.WriteString("ordering", encoding.Ordering);
         if (encoding.Version is not null) writer.WriteString("version", encoding.Version);
         writer.WriteEndObject();
     }

@@ -61,6 +61,7 @@ Semantic diagnostics:
 | `GENV2307` | Composite part name is duplicated. |
 | `GENV2308` | A required positional part follows an optional part. |
 | `GENV2309` | Exact-number shape is incomplete or incompatible. |
+| `GENV2323` | Composite encoding or nullability is malformed or ambiguous. |
 | `GENV2310` | Generated-definition type reference does not resolve in the compilation. |
 | `GENV2311` | A transform declaration is malformed, contains an unknown property, or uses unsupported vocabulary. |
 | `GENV2312` | A transform interval is malformed, empty, or not deterministically orderable. |

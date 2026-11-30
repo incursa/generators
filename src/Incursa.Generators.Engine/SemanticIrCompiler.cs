@@ -146,6 +146,7 @@ public sealed class SemanticIrCompiler
         var parts = ParseParts(document, root, diagnostics);
         ValidateParts(document, parts, diagnostics);
         var encoding = ParseEncoding(document, root, diagnostics);
+        ValidateEncoding(document, encoding, diagnostics);
         if (ErrorCount(diagnostics) != initialErrors || encoding is null) return null;
         return Create(
             document,
@@ -838,7 +839,38 @@ public sealed class SemanticIrCompiler
             delimiter,
             GetString(encoding, "escape", "none"),
             OptionalString(encoding, "version"),
-            OptionalInt32(encoding, "maximumLength"));
+            OptionalInt32(encoding, "maximumLength"),
+            GetString(encoding, "ordering", "definition"),
+            GetString(encoding, "normalization", "none"),
+            GetString(encoding, "jsonRepresentation", "scalar"));
+    }
+
+    private static void ValidateEncoding(
+        PortableDefinitionDocument document,
+        SemanticCompositeEncoding? encoding,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (encoding is null) return;
+        if (!string.Equals(encoding.Kind, "delimited", StringComparison.Ordinal))
+            Add(diagnostics, "GENV2323", "Composite encoding kind must be 'delimited'.", document, "/encoding/kind");
+        if (encoding.Delimiter.Length is < 1 or > 8)
+            Add(diagnostics, "GENV2323", "Composite delimiter length must be between one and eight characters.", document, "/encoding/delimiter");
+        if (encoding.Escape is not ("none" or "backslash" or "percent"))
+            Add(diagnostics, "GENV2323", "Composite escape mode must be 'none', 'backslash', or 'percent'.", document, "/encoding/escape");
+        if (string.Equals(encoding.Escape, "backslash", StringComparison.Ordinal) && encoding.Delimiter.Contains('\\'))
+            Add(diagnostics, "GENV2323", "A backslash-escaped composite delimiter cannot contain a backslash.", document, "/encoding/delimiter");
+        if (encoding.Version is not null && string.IsNullOrWhiteSpace(encoding.Version))
+            Add(diagnostics, "GENV2323", "Composite encoding versions must be non-empty.", document, "/encoding/version");
+        if (encoding.Version is not null && string.Equals(encoding.Escape, "none", StringComparison.Ordinal) && encoding.Version.IndexOf(encoding.Delimiter, StringComparison.Ordinal) >= 0)
+            Add(diagnostics, "GENV2323", "An unescaped composite version cannot contain the delimiter.", document, "/encoding/version");
+        if (!string.Equals(encoding.Ordering, "definition", StringComparison.Ordinal))
+            Add(diagnostics, "GENV2323", "Composite ordering must be 'definition'.", document, "/encoding/ordering");
+        if (encoding.Normalization is not ("none" or "trim"))
+            Add(diagnostics, "GENV2323", "Composite normalization must be 'none' or 'trim'.", document, "/encoding/normalization");
+        if (encoding.JsonRepresentation is not ("scalar" or "structured"))
+            Add(diagnostics, "GENV2323", "Composite JSON representation must be 'scalar' or 'structured'.", document, "/encoding/jsonRepresentation");
+        if (encoding.MaximumLength is <= 0)
+            Add(diagnostics, "GENV2323", "Composite maximumLength must be positive.", document, "/encoding/maximumLength");
     }
 
     private static SemanticTypeReference? ParseType(
@@ -1348,6 +1380,11 @@ public sealed class SemanticIrCompiler
         var optionalSeen = false;
         foreach (var part in parts)
         {
+            if (part.Type.Nullable)
+            {
+                Add(diagnostics, "GENV2323", "Composite nullability is expressed by 'optional'; nullable part types are ambiguous.", document, $"{part.Source.Pointer}/type");
+            }
+
             optionalSeen |= part.Optional;
             if (optionalSeen && !part.Optional)
             {

@@ -353,6 +353,8 @@ The legacy profile remains the default. Catalog mode keeps metadata in static ta
 
 ### Multi-Value Backed Type (`*.multi.json`)
 
+This is the legacy compatibility format. New portable composites use `*.composite.json`; see [Generator v2 composite values](composite-values.md).
+
 ```json
 {
   "name": "CompositeCode",

@@ -13,6 +13,7 @@ It is designed for teams that want consistency, type safety, and low-boilerplate
 - DTO and entity models
 - Generator v2 BCL-only atomic values
 - Generator v2 compact rich catalogs with static typed metadata
+- Generator v2 immutable composite values with canonical encoding
 
 ## Installation
 
@@ -117,6 +118,7 @@ The complete capability and omission policy is documented in [the Generator v2 c
 - Generator v2 rich catalog behavior: <https://github.com/incursa/generators/blob/main/docs/architecture/generator-v2-rich-catalog-behavior.md>
 - Immutable generator options: <https://github.com/incursa/generators/blob/main/docs/architecture/generator-options.md>
 - Generator v2 atomic values: <https://github.com/incursa/generators/blob/main/docs/atomic-values.md>
+- Generator v2 composite values: <https://github.com/incursa/generators/blob/main/docs/composite-values.md>
 - Sample inputs: <https://github.com/incursa/generators/tree/main/examples>
 
 ## Support

@@ -26,4 +26,6 @@ Exact numbers use strings for digits so a JSON parser cannot lose precision. Int
 
 Atomic `defaultBehavior` is `invalid`, `storageDefault`, or `explicit`. The explicit form requires `defaultValue`, encoded as canonical text so GUID, date/time, integer, decimal, and arbitrary-precision values never pass through a lossy JSON number. Other default behaviors reject `defaultValue` rather than ignoring it.
 
+Composite parts are positional in definition order. Required parts must precede a contiguous optional suffix, and nullable part types are rejected in favor of the single `optional` mechanism. Encoding selects `none`, `backslash`, or UTF-8 `percent` escaping, optional leading version, whole-value maximum length, `none` or `trim` string normalization, and scalar or structured JSON representation. Parsing accepts only the exact canonical spelling produced from the typed logical parts. See `docs/composite-values.md`.
+
 Catalog `storage` defaults to `string` and may select a bounded signed or unsigned integral primitive. Per-member metadata literals are checked against declared portable types before lowering; nullable primitives use an object such as `{ "primitive": "string", "nullable": true }`. The generated internal index is never a persistence identity.

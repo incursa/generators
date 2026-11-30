@@ -92,6 +92,21 @@ internal static class Program
             throw new InvalidOperationException("Portable catalog identity did not round-trip.");
         }
 
+        var composite = PortableComposite.Create(orderId, " west~zone ", "");
+        if (default(PortableComposite).IsDefined
+            || !string.Equals(composite.Value, "1~42~west%7Ezone~", StringComparison.Ordinal)
+            || PortableComposite.Parse(composite.Value) != composite)
+        {
+            throw new InvalidOperationException("Portable composite canonical identity is incorrect.");
+        }
+
+        var compositeJson = JsonSerializer.Serialize(composite);
+        if (!string.Equals(compositeJson, "\"1~42~west%7Ezone~\"", StringComparison.Ordinal)
+            || JsonSerializer.Deserialize<PortableComposite>(compositeJson) != composite)
+        {
+            throw new InvalidOperationException("Portable composite identity did not round-trip.");
+        }
+
         Console.WriteLine("Package-only BCL consumer passed.");
     }
 }
