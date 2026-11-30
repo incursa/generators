@@ -48,9 +48,8 @@ Notes:
 - `**\*.atomic.json`
 - `**\*.catalog.json`
 - `**\*.composite.json`
-- `**\_generate.xml`
 
-It also includes `**\*.fast.json`, but there is no matching JSON source generator for that suffix in this repository.
+Unsupported historical patterns `**\*.fast.json` and `**\_generate.xml` are not registered. See [Retired generator surfaces](guides/retired-generator-surfaces.md) for deterministic migration paths.
 
 See [Generator v2 atomic values](atomic-values.md) for the portable definition, supported BCL mappings, default semantics, generated API, and persistence rules.
 

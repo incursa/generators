@@ -85,13 +85,27 @@ try {
 
     $discoveredDefinitionSuffixes = @(
         '*.enum.json', '*.string_enum.json', '*.number_enum.json',
-        '*.guid.json', '*.string.json', '*.fast.json', '*.fastid.json',
+        '*.guid.json', '*.string.json', '*.fastid.json',
         '*.multi.json', '*.dto.json', '*.entity.json',
         '*.catalog.json', '*.atomic.json', '*.composite.json'
     )
     foreach ($suffix in $discoveredDefinitionSuffixes) {
         if (-not $props.Contains($suffix, [System.StringComparison]::Ordinal)) {
             throw "The generator package does not discover Generator v2 '$suffix' inputs."
+        }
+    }
+
+    [xml]$propsXml = $props
+    $registeredDefinitionPatterns = @($propsXml.Project.ItemGroup.AdditionalFiles | ForEach-Object { $_.Include } | Sort-Object)
+    $expectedDefinitionPatterns = @($discoveredDefinitionSuffixes | ForEach-Object { '$(ProjectDir)**\' + $_ } | Sort-Object)
+    $registrationDifference = @(Compare-Object -ReferenceObject $expectedDefinitionPatterns -DifferenceObject $registeredDefinitionPatterns)
+    if ($registrationDifference.Count -ne 0) {
+        throw "The packaged AdditionalFiles inventory differs from the supported definition inventory: $(($registrationDifference | ForEach-Object { \"$($_.SideIndicator) $($_.InputObject)\" }) -join ', ')"
+    }
+
+    foreach ($unsupportedSuffix in @('*.fast.json', '_generate.xml')) {
+        if ($props.Contains($unsupportedSuffix, [System.StringComparison]::Ordinal)) {
+            throw "The generator package still auto-registers unsupported input '$unsupportedSuffix'."
         }
     }
 
