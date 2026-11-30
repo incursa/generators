@@ -55,8 +55,9 @@ public class StringBackedEnumPerformanceTests(ITestOutputHelper output)
         // Verify generation succeeded
         result.GeneratedCount.ShouldBeGreaterThan(0);
 
-        // Performance assertion - should complete in reasonable time
-        elapsedCpuMs.ShouldBeLessThan(5000, "Generation should complete in under 5 seconds (CPU time)");
+        // Timing is observational because shared CI CPU availability is nondeterministic.
+        // Versioned allocation, output-size, and downstream PE budgets are enforced by
+        // GeneratorV2PerformanceBudgetTests.
     }
 
     [Fact]
@@ -111,9 +112,7 @@ public class StringBackedEnumPerformanceTests(ITestOutputHelper output)
         var subsequentMin = subsequentRuns.Min();
         var subsequentMax = subsequentRuns.Max();
         
-        // Subsequent runs should be reasonably consistent (within 2x variance is acceptable for GC/JIT)
-        // This is mainly to catch regressions where performance degrades significantly
-        (subsequentMax / (double)subsequentMin).ShouldBeLessThan(3.0, "Performance should not vary wildly across warmed-up runs");
+        output.WriteLine($"  Warmed-up variance ratio: {subsequentMax / (double)Math.Max(1, subsequentMin):F2}x (observational)");
     }
 
     [Fact]

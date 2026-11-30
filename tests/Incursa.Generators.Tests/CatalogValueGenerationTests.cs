@@ -150,7 +150,7 @@ public sealed class CatalogValueGenerationTests
         generated.ShouldContain("SwitchDefined");
         generated.ShouldContain("MapDefined");
         generated.ShouldNotContain("public void Switch(");
-        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(30));
+        TestContext.Current.TestOutputHelper?.WriteLine($"Large catalog generation: {stopwatch.Elapsed.TotalMilliseconds:F1}ms (observational)");
         const string probe = """
             namespace Fixtures.Catalog;
             public static class LargeProbe

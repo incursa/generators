@@ -13,6 +13,7 @@
   <ItemGroup>
     <None Include="TablerIcon.enum.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="GeneratedCurrencyCode.enum.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="GeneratorV2PerformanceBudgets.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\schemas\v2\**\*" Link="SchemaV2\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="capability-profile-matrix.snapshot.json" Link="SchemaV2\capability-profile-matrix.snapshot.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\examples\v2\*.json" Link="SchemaV2\Examples\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

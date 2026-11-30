@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "catalogScenarios": [
+    { "name": "small-simple", "members": 25, "metadata": false, "exhaustiveMatching": true, "maxDefinitionBytes": 2048, "maxOutputBytes": 60000, "maxAllocatedBytes": 2000000, "maxPeBytes": 64000 },
+    { "name": "medium-metadata", "members": 250, "metadata": true, "exhaustiveMatching": false, "maxDefinitionBytes": 40000, "maxOutputBytes": 350000, "maxAllocatedBytes": 12000000, "maxPeBytes": 200000 },
+    { "name": "large-metadata", "members": 2000, "metadata": true, "exhaustiveMatching": false, "maxDefinitionBytes": 320000, "maxOutputBytes": 2500000, "maxAllocatedBytes": 80000000, "maxPeBytes": 1500000 }
+  ],
+  "adjacentScenarios": [
+    { "name": "representative-dto", "maxOutputBytes": 20000 },
+    { "name": "representative-multi-value", "maxOutputBytes": 20000 }
+  ],
+  "incremental": {
+    "maxNoOpModifiedBatchOutputs": 0,
+    "maxSingleEditChangedArtifacts": 1
+  }
+}

@@ -53,6 +53,7 @@ public sealed class RoslynIncrementalGenerationAdapter<T> : IIncrementalGenerato
                 pair.Left.GetText(cancellationToken) ?? SourceText.From(string.Empty)))
             .Collect()
             .Select(static (definitions, _) => new RoslynDefinitionBatch(definitions))
+            .WithTrackingName("Incursa.GeneratorV2.DefinitionBatch")
             .WithComparer(EqualityComparer<RoslynDefinitionBatch>.Default);
 
         if (targetAwareEngineFactory is null)
@@ -63,6 +64,7 @@ public sealed class RoslynIncrementalGenerationAdapter<T> : IIncrementalGenerato
 
         var target = context.CompilationProvider
             .Select(static (compilation, _) => CSharpConsumerCapabilities.Detect(compilation, int.MaxValue).ToFormattingCapabilities())
+            .WithTrackingName("Incursa.GeneratorV2.TargetCapabilities")
             .WithComparer(EqualityComparer<CSharpTargetCapabilities>.Default);
         context.RegisterSourceOutput(inputs.Combine(target), (productionContext, pair) =>
             Generate(productionContext, pair.Left, targetAwareEngineFactory(pair.Right)));

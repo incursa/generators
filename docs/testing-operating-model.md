@@ -76,7 +76,9 @@ Advisory broadens confidence beyond blocking without controlling merge eligibili
 The current advisory lane includes:
 
 - the full blocking suites with coverage enabled
-- the `ExtendedTest` string-backed enum performance suite
+- the `ExtendedTest` generator performance suites
+- versioned catalog, DTO, multi-value, allocation, output-size, downstream PE, and incremental invalidation budgets
+- observational CPU and wall-clock timing in the uploaded TRX evidence
 
 Primary entrypoints:
 
@@ -109,6 +111,8 @@ Do not use `KnownIssue` for:
 - missing credentials or environment setup
 
 Use `ExtendedTest` for deterministic but heavier suites that add confidence while staying out of the required fast lane.
+
+Performance gates must prefer stable resource and incremental signals over wall-clock ratios. See [Generator v2 performance budgets](architecture/generator-v2-performance-budgets.md) for the checked-in contract and evidence policy.
 
 ## Local commands
 
