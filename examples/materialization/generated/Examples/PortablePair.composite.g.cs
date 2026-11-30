@@ -3,11 +3,12 @@
 // Definition: Examples.PortablePair; Source: PortablePair.composite.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: composite.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: c676f73cdc7766ea8e58510043bb6ed412e26b3ecda5f9940a80d3d573317b13
+// Payload-SHA256: 59f9d9320e8e4f407fe81833881d63e3a5cf966d7ba4294a30ee585d0c322e46
 #nullable enable
 namespace Examples;
 
 [global::System.Text.Json.Serialization.JsonConverter(typeof(PortablePairJsonConverter))]
+[global::System.CodeDom.Compiler.GeneratedCode("Incursa.Generators", "2.0")]
 public readonly partial struct PortablePair : global::System.IEquatable<PortablePair>, global::System.IComparable<PortablePair>, global::System.IComparable
 {
     private readonly string? canonicalValue;

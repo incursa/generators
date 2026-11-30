@@ -3,11 +3,12 @@
 // Definition: Examples.PortableCode; Source: PortableCode.catalog.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: catalog.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: 6bee867984fc4930768e38ea502c3ad0dc7460fddc6a4a82dd96a488af0d5c34
+// Payload-SHA256: 22654f547974dd51b5512bfeef1203ae51da6e59f5e2422eaec15253110dcea3
 #nullable enable
 namespace Examples;
 
 [global::System.Text.Json.Serialization.JsonConverter(typeof(PortableCodeJsonConverter))]
+[global::System.CodeDom.Compiler.GeneratedCode("Incursa.Generators", "2.0")]
 public readonly partial struct PortableCode : global::System.IEquatable<PortableCode>, global::System.IComparable<PortableCode>, global::System.IComparable
 {
     private readonly int index;

@@ -104,6 +104,7 @@ internal static class CSharpCatalogValueEmitter
             builder.Append("[global::System.ComponentModel.TypeConverter(typeof(").Append(name.TypeName).AppendLine("TypeConverter))]");
         if (definition.Capabilities.IsEnabled("integrations.json"))
             builder.Append("[global::System.Text.Json.Serialization.JsonConverter(typeof(").Append(name.TypeName).AppendLine("JsonConverter))]");
+        builder.AppendLine("[global::System.CodeDom.Compiler.GeneratedCode(\"Incursa.Generators\", \"2.0\")]");
         builder.Append("public readonly partial struct ").Append(name.TypeName)
             .Append(" : global::System.IEquatable<").Append(name.TypeName).Append(">, global::System.IComparable<")
             .Append(name.TypeName).AppendLine(">, global::System.IComparable")

@@ -3,11 +3,12 @@
 // Definition: Examples.LengthValue; Source: LengthValue.atomic.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: atomic.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: 8f055aeadbc79691ad335f4c7698a2d6e7941f6fc2298a4aaec1945b3668f2c0
+// Payload-SHA256: 1e459ced869c0c48f5046a5719ff08d0bb52e32b9ab95c1b9b04c5e96c8e5a80
 #nullable enable
 namespace Examples;
 
 [global::System.Text.Json.Serialization.JsonConverter(typeof(LengthValueJsonConverter))]
+[global::System.CodeDom.Compiler.GeneratedCode("Incursa.Generators", "2.0")]
 public readonly partial struct LengthValue : global::System.IEquatable<LengthValue>, global::System.IComparable<LengthValue>, global::System.IComparable
 {
     private readonly decimal value;

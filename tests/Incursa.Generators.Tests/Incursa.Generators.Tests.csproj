@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="JsonSchema.Net" Version="9.7.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.0.0" />
   </ItemGroup>
   <ItemGroup>
     <None Include="TablerIcon.enum.json" CopyToOutputDirectory="PreserveNewest" />
@@ -26,5 +27,6 @@
     <ProjectReference Include="..\..\src\Incursa.Generators.Engine\Incursa.Generators.Engine.csproj" />
     <ProjectReference Include="..\..\src\Incursa.Generators.TypeScript\Incursa.Generators.TypeScript.csproj" />
     <ProjectReference Include="..\..\src\Incursa.Generators\Incursa.Generators.csproj" />
+    <ProjectReference Include="..\..\src\Incursa.Generators.CodeFixes\Incursa.Generators.CodeFixes.csproj" />
   </ItemGroup>
 </Project>

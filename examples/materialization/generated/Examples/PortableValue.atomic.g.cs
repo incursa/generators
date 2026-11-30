@@ -3,11 +3,12 @@
 // Definition: Examples.PortableValue; Source: PortableValue.atomic.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: atomic.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: e5a885e50cdb56d9b5857e92fec55b7f9442d3978e53872213a126d2c3579eed
+// Payload-SHA256: 8ec0d89de260a92ac1f71ff1929d93df89fae6f7236d746016aead16831d07b8
 #nullable enable
 namespace Examples;
 
 [global::System.Text.Json.Serialization.JsonConverter(typeof(PortableValueJsonConverter))]
+[global::System.CodeDom.Compiler.GeneratedCode("Incursa.Generators", "2.0")]
 public readonly partial struct PortableValue : global::System.IEquatable<PortableValue>, global::System.IComparable<PortableValue>, global::System.IComparable
 {
     private readonly string? value;

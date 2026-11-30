@@ -14,6 +14,7 @@ Start here for the new tool:
 - [`docs/generator-v2-cli.md`](docs/generator-v2-cli.md)
 - [`docs/generator-v2-materialization.md`](docs/generator-v2-materialization.md)
 - [`docs/generator-v2-typescript-javascript.md`](docs/generator-v2-typescript-javascript.md)
+- [`docs/guides/analyzers-and-code-fixes.md`](docs/guides/analyzers-and-code-fixes.md)
 - [`docs/reference-data-readiness-fixtures.md`](docs/reference-data-readiness-fixtures.md)
 - [`docs/architecture/generator-v2-quantity-semantics.md`](docs/architecture/generator-v2-quantity-semantics.md)
 - [`docs/testing-operating-model.md`](/C:/src/incursa/generators/docs/testing-operating-model.md)

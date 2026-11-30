@@ -3,11 +3,12 @@
 // Definition: Examples.IntegerSequence; Source: IntegerSequence.atomic.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: atomic.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: a64d2ad96c89f871230f4b6a7339eb74d15fe17259c60152a8ff955e59623d86
+// Payload-SHA256: 8f600b03504bf57cf3595e7db158f77b9d5c2d8c4a31d315878aa0a4914ce40f
 #nullable enable
 namespace Examples;
 
 [global::System.Text.Json.Serialization.JsonConverter(typeof(IntegerSequenceJsonConverter))]
+[global::System.CodeDom.Compiler.GeneratedCode("Incursa.Generators", "2.0")]
 public readonly partial struct IntegerSequence : global::System.IEquatable<IntegerSequence>, global::System.IComparable<IntegerSequence>, global::System.IComparable
 {
     private readonly long value;
