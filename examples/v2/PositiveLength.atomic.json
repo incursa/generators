@@ -3,16 +3,7 @@
   "schemaVersion": "2.0",
   "family": "atomic",
   "id": "example.positive-length",
-  "capabilityProfile": {
-    "name": "atomic.standard",
-    "version": "2.0",
-    "overrides": {
-      "operators.arithmetic": true,
-      "operators.checkedArithmetic": true,
-      "numeric.fidelity": "exact",
-      "numeric.rounding": "toEven"
-    }
-  },
+  "capabilityProfile": { "name": "atomic.standard", "version": "2.0" },
   "storage": "decimal",
   "defaultBehavior": "invalid",
   "validation": { "minimum": { "kind": "decimal", "coefficient": "0", "scale": 0 } }
