@@ -1,6 +1,6 @@
 # Incursa.Generators.Tool
 
-`Incursa.Generators.Tool` is a deterministic .NET tool for XML definition driven code generation.
+`Incursa.Generators.Tool` is the deterministic .NET tool for retained XML app-definition generation and portable Generator v2 definition validation, explanation, and migration.
 
 The first supported scenario is application/page-feature generation around the UI engine pattern:
 
@@ -15,6 +15,9 @@ Commands:
 incursa-appdefs validate --config <path>
 incursa-appdefs generate --config <path> --write
 incursa-appdefs generate --config <path> --check
+incursa-appdefs validate --input <file-or-directory>
+incursa-appdefs explain --input <file-or-directory>
+incursa-appdefs migrate --input <legacy-file> --output <v2-file> [--force]
 ```
 
 Local pack and install:
@@ -30,5 +33,9 @@ Ownership and cleanup:
 - unfiltered `--check` fails on orphaned generated files
 - unfiltered `--write` removes orphaned generated files owned by the tool
 - handwritten files are never deleted
+- portable validation uses the same semantic IR pipeline and source diagnostics as build-time generation
+- migration never overwrites differing output without `--force` and refuses legacy behavior it cannot preserve safely
+
+Exit codes are `0` for success/help, `1` for command or validation failure, and `2` for invalid arguments. See `docs/generator-v2-cli.md` in the repository for the migration matrix and compatibility boundaries.
 
 See the repository docs and examples for the full config shape and sample XML definitions.
