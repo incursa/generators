@@ -50,6 +50,8 @@ It also includes `**\*.fast.json`, but there is no matching JSON source generato
 
 See [Generator v2 atomic values](atomic-values.md) for the portable definition, supported BCL mappings, default semantics, generated API, and persistence rules.
 
+See [Generated value semantics](value-semantics.md) for the legacy closed-catalog and open-value profiles, invalid/default behavior, conversion rules, and persistence identities shared by the current C# generators.
+
 ## Quick Start (Package)
 
 ```xml

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://incursa.com/schemas/fastid-backed-type.schema.json",
   "title": "FastId Backed Type",
-  "description": "Schema for Incursa FastId-backed value types (.fastid.json)",
+  "description": "Schema for the optional open Incursa FastId-backed integration (.fastid.json). FastId.Empty is the deliberate, defined storage default.",
   "type": "object",
   "required": ["name", "namespace"],
   "properties": {

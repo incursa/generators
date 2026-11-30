@@ -82,6 +82,8 @@ public readonly partial record struct {{relatedClass.Name}}
 
     public Guid Value { get; init; }
 
+    public bool IsDefined => true;
+
     public static {{relatedClass.Name}} GenerateNew() => new(Guid.NewGuid());
 
     public static {{relatedClass.Name}} From(Guid value) => new(value);
@@ -228,7 +230,7 @@ public readonly partial record struct {{relatedClass.Name}}
         {
             if (value is string s)
             {
-                return TryParse(s) ?? default;
+                return TryParse(s) ?? throw new FormatException($"'{s}' is not a valid {{relatedClass.Name}}.");
             }
 
             if (value is Guid g)
@@ -236,7 +238,7 @@ public readonly partial record struct {{relatedClass.Name}}
                 return new {{relatedClass.Name}}(g);
             }
 
-            return base.ConvertFrom(context, culture, value) ?? default;
+            return base.ConvertFrom(context, culture, value);
         }
 
         public override object? ConvertTo(ITypeDescriptorContext? context, CultureInfo? culture, object? value, Type destinationType)

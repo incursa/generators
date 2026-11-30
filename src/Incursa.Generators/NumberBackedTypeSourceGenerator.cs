@@ -131,9 +131,14 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
             CSharpEmission.RequireNamespace(namespaceName!, sourceFilePath);
 
             var numberType = root.TryGetProperty("type", out var typeElement) ? typeElement.GetString() : "int";
-            CSharpEmission.RequireTypeName(numberType ?? "int", sourceFilePath);
+            numberType ??= "int";
+            if (numberType is not ("sbyte" or "byte" or "short" or "ushort" or "int" or "uint" or "long" or "ulong"))
+            {
+                throw new InvalidDataException($"Number-backed enums support only bounded integral storage; '{numberType}' is not supported in '{sourceFilePath}'.");
+            }
 
             var enumValues = new List<(string Value, string Name, string? DisplayName)>();
+            var identities = new HashSet<string>(StringComparer.Ordinal);
             foreach (var valueProperty in valuesElement.EnumerateObject())
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -147,11 +152,19 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
                 }
 
                 var value = valueElement.GetRawText();
-                CSharpEmission.RequireExpression(value, "numeric-value", sourceFilePath);
+                if (!CSharpEmission.TryNumericLiteral(value, numberType, out var literal, out var error))
+                {
+                    throw new InvalidDataException($"Invalid numeric identity for member '{valueName}' in '{sourceFilePath}': {error}");
+                }
+
+                if (!identities.Add(literal))
+                {
+                    throw new InvalidDataException($"Duplicate numeric identity '{value}' in '{sourceFilePath}'.");
+                }
                 var displayName = valueObj.TryGetProperty("display", out var displayElement)
                     ? displayElement.GetString()
                     : valueName;
-                enumValues.Add((value, valueName, displayName));
+                enumValues.Add((literal, valueName, displayName));
             }
 
             if (!enumValues.Any())

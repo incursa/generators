@@ -5,6 +5,7 @@ namespace Incursa.Generators;
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Xml.Linq;
 
@@ -14,9 +15,49 @@ public static class NumberBackedEnumTypeGenerator
     {
         IReadOnlyDictionary<string, string> attributes = xml.GetAttributeDict();
         var numberType = attributes.TryGetValue("type") ?? "int";
-        var enumValues = xml.Elements("Value").Select(e => e.GetAttributeDict()).Select(a => (a["value"].ToString(), a["name"].ToString(), a.TryGetValue("display") ?? a["name"].ToString())).ToList();
+        if (numberType is not ("sbyte" or "byte" or "short" or "ushort" or "int" or "uint" or "long" or "ulong"))
+        {
+            throw new InvalidDataException($"Number-backed enums support only bounded integral storage; '{numberType}' is not supported in '{sourceFilePath}'.");
+        }
+
+        var name = attributes.TryGetValue("name");
+        var namespaceName = attributes.TryGetValue("namespace");
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(namespaceName))
+        {
+            throw new InvalidDataException($"Number-backed enum name and namespace are required in '{sourceFilePath}'.");
+        }
+
+        CSharpEmission.RequireIdentifier(name!, "type", sourceFilePath);
+        CSharpEmission.RequireNamespace(namespaceName!, sourceFilePath);
+
+        var identities = new HashSet<string>(StringComparer.Ordinal);
+        var enumValues = new List<(string Value, string Name, string? DisplayName)>();
+        foreach (var valueElement in xml.Elements("Value"))
+        {
+            var valueAttributes = valueElement.GetAttributeDict();
+            var memberName = valueAttributes["name"];
+            CSharpEmission.RequireIdentifier(memberName, "member", sourceFilePath);
+            var rawValue = valueAttributes["value"];
+            if (!CSharpEmission.TryNumericLiteral(rawValue, numberType, out var literal, out var error))
+            {
+                throw new InvalidDataException($"Invalid numeric identity for member '{memberName}' in '{sourceFilePath}': {error}");
+            }
+
+            if (!identities.Add(literal))
+            {
+                throw new InvalidDataException($"Duplicate numeric identity '{rawValue}' in '{sourceFilePath}'.");
+            }
+
+            enumValues.Add((literal, memberName, valueAttributes.TryGetValue("display") ?? memberName));
+        }
+
+        if (enumValues.Count == 0)
+        {
+            throw new InvalidDataException($"No enum values were found in '{sourceFilePath}'.");
+        }
+
         var additionalProperties = xml.Elements("Property").Select(e => e.GetAttributeDict()).Select(a => (a["type"].ToString(), a["name"].ToString())).ToList();
-        return new(attributes.TryGetValue("name"), attributes.TryGetValue("namespace"), true, numberType, enumValues, additionalProperties, sourceFilePath);
+        return new(name!, namespaceName!, true, numberType, enumValues, additionalProperties, sourceFilePath);
     }
 
     public static string? Generate(GeneratorParams? structToGenerate, IBgLogger? logger)
@@ -49,12 +90,11 @@ public static class NumberBackedEnumTypeGenerator
         var constValues = string.Join(
             "\r\n",
             relatedClass.EnumValues.Select(p => $"    public const {relatedClass.NumberType} {p.Name}Value = {p.Value};").Concat(
-            relatedClass.EnumValues.Select(p => $"    public const string {p.Name}DisplayName = \"{p.DisplayName}\";")));
-        var enumDefinitions = string.Join("\r\n\r\n", relatedClass.EnumValues.Select(p => $"    public static readonly {relatedClass.Name} {p.Name} = new({p.Name}Value, {p.Name}DisplayName);"));
-        var tryParse = string.Join("\r\n\r\n", relatedClass.EnumValues.Select(p => $$"""
-                    _ when string.Equals(value, {{p.Name}}Value, StringComparison.OrdinalIgnoreCase) => {{p.Name}},
-        """));
+            relatedClass.EnumValues.Select(p => $"    public const string {p.Name}DisplayName = {CSharpEmission.StringLiteral(p.DisplayName ?? p.Name)};")));
+        var enumDefinitions = string.Join("\r\n\r\n", relatedClass.EnumValues.Select((p, index) => $"    public static readonly {relatedClass.Name} {p.Name} = new({index + 1});"));
         var allValuesLine = string.Join("\r\n", relatedClass.EnumValues.Select(p => $"        {p.Name},"));
+        var numericValues = string.Join(", ", relatedClass.EnumValues.Select(p => p.Name + "Value"));
+        var displayNames = string.Join(", ", relatedClass.EnumValues.Select(p => p.Name + "DisplayName"));
 
         var matchCases = string.Join("\r\n", relatedClass.EnumValues.Select(p => $$"""
                     case {{p.Name}}Value:
@@ -82,7 +122,7 @@ public static class NumberBackedEnumTypeGenerator
         var matchTParams = string.Join(", ", relatedClass.EnumValues.Select(p => $"Func<T> case{p.Name}"));
 
         var additionalProperties = string.Empty;
-        var constructorInit = "        ProcessValue(value);";
+        var constructorInit = "        ProcessValue(this.Value);";
         var processValueSignature = $"static partial void ProcessValue({relatedClass.NumberType} value);";
         if (relatedClass.AdditionalProperties is { Count: > 0 })
         {
@@ -90,7 +130,7 @@ public static class NumberBackedEnumTypeGenerator
             var outParams = string.Join(", ", relatedClass.AdditionalProperties.Select(p => $"out {p.Type} {p.Name.ToLowerInvariant()}"));
             processValueSignature = $"private static partial void ProcessValue({relatedClass.NumberType} value, {outParams});";
             constructorInit = $$"""
-                    ProcessValue(value, {{string.Join(", ", relatedClass.AdditionalProperties.Select(p => $"out {p.Type} {p.Name.ToLowerInvariant()}"))}});
+                    ProcessValue(this.Value, {{string.Join(", ", relatedClass.AdditionalProperties.Select(p => $"out {p.Type} {p.Name.ToLowerInvariant()}"))}});
             {{string.Join("\r\n", relatedClass.AdditionalProperties.Select(p => $"        this.{p.Name} = {p.Name.ToLowerInvariant()};"))}}
             """;
         }
@@ -121,48 +161,68 @@ public readonly partial record struct {{relatedClass.Name}}
 {
 {{constValues}}
 
+    private static readonly {{relatedClass.NumberType}}[] values = [{{numericValues}}];
+
+    private static readonly string[] displayNames = [{{displayNames}}];
+
 {{enumDefinitions}}
 
 {{additionalProperties}}
 
-    private {{relatedClass.Name}}([ConstantExpected] {{relatedClass.NumberType}} value, [ConstantExpected] string displayName)
+    private readonly int index;
+
+    private {{relatedClass.Name}}([ConstantExpected] int index)
     {
-        this.Value = value;
-        this.DisplayName = displayName;
+        this.index = index;
 {{constructorInit}}
     }
 
-    public static IReadOnlySet<{{relatedClass.Name}}> AllValues { get; } = new HashSet<{{relatedClass.Name}}>
+    public static IReadOnlyList<{{relatedClass.Name}}> AllValues { get; } = new {{relatedClass.Name}}[]
     {
 {{allValuesLine}}
     };
 
-    public {{relatedClass.NumberType}} Value { get; init; }
+    public bool IsDefined => (uint)(this.index - 1) < (uint)values.Length;
 
-    public string DisplayName { get; init; }
+    public {{relatedClass.NumberType}} Value => values[this.GetOffset()];
+
+    public string DisplayName => displayNames[this.GetOffset()];
+
+    private int GetOffset()
+    {
+        if (!this.IsDefined)
+        {
+            throw new InvalidOperationException("The catalog value is undefined.");
+        }
+
+        return this.index - 1;
+    }
 
     {{processValueSignature}}
 
-    public override string ToString() => this.Value.ToString();
+    public override string ToString() => this.Value.ToString(CultureInfo.InvariantCulture);
 
     public bool Equals({{relatedClass.Name}} other)
     {
-        return this.Value == other.Value;
+        return this.index == other.index;
     }
 
     public override int GetHashCode()
     {
-        return this.Value.GetHashCode();
+        return this.IsDefined ? this.Value.GetHashCode() : 0;
     }
 
     public int CompareTo({{relatedClass.Name}} other)
     {
-        return this.Value.CompareTo(other.Value);
+        if (!this.IsDefined) return other.IsDefined ? -1 : 0;
+        return other.IsDefined ? this.Value.CompareTo(other.Value) : 1;
     }
 
     public int CompareTo(object? obj)
     {
-        return obj is {{relatedClass.Name}} id ? this.Value.CompareTo(id.Value) : this.Value.CompareTo(obj);
+        if (obj is null) return 1;
+        if (obj is not {{relatedClass.Name}} id) throw new ArgumentException("Object must be a {{relatedClass.Name}}.", nameof(obj));
+        return this.CompareTo(id);
     }
 
     /// <summary>
@@ -177,7 +237,7 @@ public readonly partial record struct {{relatedClass.Name}}
         {
 {{matchCases}}
             default:
-                throw new ArgumentOutOfRangeException(this);
+                throw new ArgumentOutOfRangeException(null, this, "The catalog value is not declared.");
         }
     }
 
@@ -195,7 +255,7 @@ public readonly partial record struct {{relatedClass.Name}}
         {
 {{matchTCases}}
             default:
-                throw new Incursa.ArgumentOutOfRangeException(this);
+                throw new ArgumentOutOfRangeException(null, this, "The catalog value is not declared.");
         }
     }
 
@@ -236,7 +296,12 @@ public readonly partial record struct {{relatedClass.Name}}
 
     public static {{relatedClass.Name}}? TryFromValue({{relatedClass.NumberType}} value)
     {
-        return {{relatedClass.Name}}.AllValues.FirstOrDefault(v => v.Value == value);
+        for (var offset = 0; offset < values.Length; offset++)
+        {
+            if (values[offset] == value) return new {{relatedClass.Name}}(offset + 1);
+        }
+
+        return null;
     }
 
     public static {{relatedClass.Name}} FromValue({{relatedClass.NumberType}} value)
@@ -251,15 +316,9 @@ public readonly partial record struct {{relatedClass.Name}}
             return null;
         }
 
-        if ({{relatedClass.NumberType}}.TryParse(value, null, out {{relatedClass.NumberType}} numericValue))
+        if ({{relatedClass.NumberType}}.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out {{relatedClass.NumberType}} numericValue))
         {
-            return value switch
-            {
-                {{string.Join("\r\n                ", relatedClass.EnumValues.Select(p =>
-                    $"_ when numericValue == {p.Name}Value => {p.Name},"))}}
-
-                _ => null,
-            };
+            return TryFromValue(numericValue);
         }
 
         return null;
@@ -288,7 +347,15 @@ public readonly partial record struct {{relatedClass.Name}}
 
     public static bool TryParse([NotNullWhen(true)] string? s, IFormatProvider? provider, [MaybeNullWhen(false)] out {{relatedClass.Name}} result)
     {
-        {{relatedClass.Name}}? parsed = TryParse(s);
+        if (string.IsNullOrWhiteSpace(s))
+        {
+            result = default;
+            return false;
+        }
+
+        {{relatedClass.Name}}? parsed = {{relatedClass.NumberType}}.TryParse(s, NumberStyles.Integer, provider ?? CultureInfo.InvariantCulture, out var numericValue)
+            ? TryFromValue(numericValue)
+            : null;
         if (parsed.HasValue)
         {
             result = parsed.Value;
@@ -303,25 +370,29 @@ public readonly partial record struct {{relatedClass.Name}}
     {
         public override {{relatedClass.Name}} Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            var s = reader.GetString();
-
-            if (!string.IsNullOrEmpty(s) && {{relatedClass.Name}}.TryParse(s, out {{relatedClass.Name}} result))
+            if (reader.TokenType == JsonTokenType.Number)
             {
-                return result;
+                var numericValue = JsonSerializer.Deserialize<{{relatedClass.NumberType}}>(ref reader, options);
+                return FromValue(numericValue);
             }
 
-            throw new JsonException();
+            if (reader.TokenType == JsonTokenType.String && TryParse(reader.GetString(), out var result)) return result;
+            throw new JsonException("Expected a declared numeric catalog identity.");
         }
 
-        public override void Write(Utf8JsonWriter writer, {{relatedClass.Name}} value, JsonSerializerOptions options) =>
-            writer.WriteNumberValue(Convert.ToDouble(value.Value));
+        public override void Write(Utf8JsonWriter writer, {{relatedClass.Name}} value, JsonSerializerOptions options)
+        {
+            if (!value.IsDefined) throw new JsonException("Cannot serialize an undefined catalog value.");
+            JsonSerializer.Serialize(writer, value.Value, options);
+        }
 
         public override void WriteAsPropertyName(Utf8JsonWriter writer, {{relatedClass.Name}} value, JsonSerializerOptions options) =>
             writer.WritePropertyName(value.ToString());
 
         public override {{relatedClass.Name}} ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            return this.Read(ref reader, typeToConvert, options);
+            if (TryParse(reader.GetString(), out var result)) return result;
+            throw new JsonException("Expected a declared numeric catalog identity.");
         }
     }
 
@@ -338,14 +409,14 @@ public readonly partial record struct {{relatedClass.Name}}
         {
             if (value is string s)
             {
-                return {{relatedClass.Name}}.TryParse(s) ?? default;
+                return {{relatedClass.Name}}.TryParse(s) ?? throw new FormatException($"'{s}' is not a declared {{relatedClass.Name}} identity.");
             }
             else if (value is {{relatedClass.NumberType}} numericValue)
             {
                 return {{relatedClass.Name}}.FromValue(numericValue);
             }
 
-            return base.ConvertFrom(context, culture, value) ?? default;
+            return base.ConvertFrom(context, culture, value);
         }
 
         public override object? ConvertTo(ITypeDescriptorContext? context, CultureInfo? culture, object? value, Type destinationType)
@@ -393,8 +464,8 @@ public readonly partial record struct {{relatedClass.Name}}
             this.IsPublic = isPublic;
             this.NumberType = numberType;
             this.FullyQualifiedName = string.Join(".", ns, name);
-            this.EnumValues = enumValues;
-            this.AdditionalProperties = additionalProperties;
+            this.EnumValues = enumValues ?? Array.Empty<(string Value, string Name, string? DisplayName)>();
+            this.AdditionalProperties = additionalProperties ?? Array.Empty<(string Type, string Name)>();
             this.SourceFilePath = sourceFilePath;
             this.LicenseHeader = licenseHeader;
         }

@@ -251,7 +251,13 @@ public static class MultiValueBackedTypeGenerator
             var hasNonStringFields = nonConstantFields.Any(f => !f.IsString);
 
             var tryParse = hasNonStringFields
-                ? string.Join("\r\n                  && ", nonConstantFields.Where(f => !f.IsString).Select((f, i) => f.IsNullable ? $"TryParseNullable(split[{i}], {CSharpEmission.StringLiteral(f.NullIdentifier)}, out {f.FieldType}? {f.FieldName.ToLowerInvariant()})" : $"{f.FieldType}.TryParse(split[{i}], out {f.FieldType} {f.FieldName.ToLowerInvariant()})"))
+                ? string.Join("\r\n                  && ", nonConstantFields.Where(f => !f.IsString).Select(f =>
+                {
+                    var serializedIndex = nonConstantFields.IndexOf(f);
+                    return f.IsNullable
+                        ? $"TryParseNullable(split[{serializedIndex}], {CSharpEmission.StringLiteral(f.NullIdentifier)}, out {f.FieldType}? {f.FieldName.ToLowerInvariant()})"
+                        : $"{f.FieldType}.TryParse(split[{serializedIndex}], out {f.FieldType} {f.FieldName.ToLowerInvariant()})";
+                }))
                 : null;
 
             var tryParseConstructorParams = string.Join(", ", relatedClass.Fields.Where(f => f.ConstantValue == null && f.ConstantTypeValue == null).Select(f =>
@@ -452,36 +458,40 @@ public readonly partial record struct {{relatedClass.Name}}
           IEquatable<{{relatedClass.Name}}>,
           IParsable<{{relatedClass.Name}}>
 {
-    private readonly string internalValue;
+    private readonly string? internalValue;
 
 {{GenerateTypedConstructor(relatedClass)}}
 
 {{properties}}
 
-    public string Value => this.ToString();
+    public bool IsDefined => this.internalValue is not null;
+
+    public string Value => this.internalValue ?? throw new InvalidOperationException("The value is undefined.");
 
     public static {{relatedClass.Name}} From(string value) => Parse(value);
 
-    public override string ToString() => this.internalValue;
+    public override string ToString() => this.Value;
 
     public bool Equals({{relatedClass.Name}} other)
     {
-        return this.internalValue.Equals(other.internalValue);
+        return StringComparer.Ordinal.Equals(this.internalValue, other.internalValue);
     }
 
     public override int GetHashCode()
     {
-        return this.internalValue.GetHashCode();
+        return this.internalValue is null ? 0 : StringComparer.Ordinal.GetHashCode(this.internalValue);
     }
 
     public int CompareTo({{relatedClass.Name}} other)
     {
-        return this.internalValue.CompareTo(other.internalValue);
+        return StringComparer.Ordinal.Compare(this.internalValue, other.internalValue);
     }
 
     public int CompareTo(object? obj)
     {
-        return obj is {{relatedClass.Name}} id ? this.internalValue.CompareTo(id.internalValue) : this.internalValue.CompareTo(obj);
+        if (obj is null) return 1;
+        if (obj is not {{relatedClass.Name}} id) throw new ArgumentException("Object must be a {{relatedClass.Name}}.", nameof(obj));
+        return this.CompareTo(id);
     }
 
     public static bool operator <({{relatedClass.Name}} left, {{relatedClass.Name}} right) => left.CompareTo(right) < 0;
@@ -534,10 +544,10 @@ public readonly partial record struct {{relatedClass.Name}}
         }
 
         public override void Write(Utf8JsonWriter writer, {{relatedClass.Name}} value, JsonSerializerOptions options) =>
-            writer.WriteStringValue(value.internalValue);
+            writer.WriteStringValue(value.Value);
 
         public override void WriteAsPropertyName(Utf8JsonWriter writer, {{relatedClass.Name}} value, JsonSerializerOptions options) =>
-            writer.WritePropertyName(value.internalValue);
+            writer.WritePropertyName(value.Value);
 
         public override {{relatedClass.Name}} ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
@@ -558,10 +568,10 @@ public readonly partial record struct {{relatedClass.Name}}
         {
             if (value is string s)
             {
-                return {{relatedClass.Name}}.TryParse(s) ?? default;
+                return {{relatedClass.Name}}.TryParse(s) ?? throw new FormatException($"'{s}' is not a valid {{relatedClass.Name}}.");
             }
 
-            return base.ConvertFrom(context, culture, value) ?? default;
+            return base.ConvertFrom(context, culture, value);
         }
 
         public override object? ConvertTo(ITypeDescriptorContext? context, CultureInfo? culture, object? value, Type destinationType)

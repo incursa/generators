@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://incursa.com/schemas/number-backed-enum.schema.json",
   "title": "Number Backed Enum",
-  "description": "Schema for Incursa number-backed enum types (.number_enum.json)",
+  "description": "Schema for closed Incursa number-backed catalogs (.number_enum.json). The default struct value is an invalid sentinel; declared numeric identities are persistent and internal catalog indexes are not.",
   "type": "object",
   "required": ["name", "namespace", "values"],
   "properties": {
@@ -31,8 +31,8 @@
           "required": ["value"],
           "properties": {
             "value": {
-              "type": "number",
-              "description": "The numeric value for this enum member"
+              "type": "integer",
+              "description": "The exact bounded integral identity for this member. It must fit the selected storage type and be unique."
             },
             "display": {
               "type": "string",

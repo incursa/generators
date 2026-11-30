@@ -1,6 +1,6 @@
 # Generator v2 type families, backend boundary, and compatibility contract
 
-Status: accepted architecture baseline for Generator v2.
+Status: accepted architecture baseline for Generator v2. The current C# generator value profiles are implemented and documented in [`../value-semantics.md`](../value-semantics.md); portable versioned definitions continue to use the backend-neutral contracts below.
 
 This decision defines Generator v2 as a language-neutral definition compiler. It inventories the current product surface, assigns every observed input to a migration outcome, and establishes the semantic contract that C# and future backends must implement. It does not itself remove a legacy surface or change generated code.
 
