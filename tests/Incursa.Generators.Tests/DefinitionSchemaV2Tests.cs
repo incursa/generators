@@ -1,5 +1,6 @@
 namespace Incursa.Generators.Tests;
 
+using Json.Schema;
 using System.Text.Json;
 using Shouldly;
 
@@ -38,6 +39,30 @@ public sealed class DefinitionSchemaV2Tests
             document.RootElement.GetProperty("schemaVersion").GetString().ShouldBe("2.0");
             new[] { "catalog", "atomic", "composite" }.ShouldContain(document.RootElement.GetProperty("family").GetString());
             AssertNoForbiddenKeys(document.RootElement, forbidden);
+        }
+    }
+
+    [Fact]
+    public void Portable_examples_validate_against_their_family_schemas()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "SchemaV2");
+        var registry = new SchemaRegistry();
+        var buildOptions = new BuildOptions { SchemaRegistry = registry };
+        _ = JsonSchema.FromFile(Path.Combine(root, "common.schema.json"), buildOptions);
+
+        var schemas = new Dictionary<string, JsonSchema>(StringComparer.Ordinal)
+        {
+            ["catalog"] = JsonSchema.FromFile(Path.Combine(root, "catalog.schema.json"), buildOptions),
+            ["atomic"] = JsonSchema.FromFile(Path.Combine(root, "atomic.schema.json"), buildOptions),
+            ["composite"] = JsonSchema.FromFile(Path.Combine(root, "composite.schema.json"), buildOptions),
+        };
+
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "Examples"), "*.json"))
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(file));
+            var family = document.RootElement.GetProperty("family").GetString()!;
+            var result = schemas[family].Evaluate(document.RootElement, new EvaluationOptions { OutputFormat = OutputFormat.List });
+            result.IsValid.ShouldBeTrue($"{Path.GetFileName(file)} failed schema validation: {JsonSerializer.Serialize(result)}");
         }
     }
 
