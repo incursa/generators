@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Fixtures.Transform.Scaled",
+  "storage": "decimal",
+  "capabilityProfile": {
+    "name": "atomic.standard",
+    "version": "2.0",
+    "overrides": { "transforms.fixed": true, "transforms.affine": true }
+  },
+  "transforms": [
+    {
+      "name": "rational",
+      "target": "Fixtures.Transform.Base",
+      "kind": "scale",
+      "scale": { "kind": "rational", "numerator": "1", "denominator": "100" },
+      "direction": "bidirectional",
+      "exactness": "exact",
+      "overflow": "checked",
+      "rounding": "none",
+      "inverse": "allowed",
+      "composition": "allowed"
+    },
+    {
+      "name": "decimal",
+      "target": "Fixtures.Transform.Base",
+      "kind": "scale",
+      "scale": { "kind": "decimal", "coefficient": "125", "scale": 3 },
+      "direction": "sourceToTarget",
+      "exactness": "exact",
+      "overflow": "checked",
+      "rounding": "none",
+      "inverse": "forbidden",
+      "composition": "forbidden"
+    },
+    {
+      "name": "affine",
+      "target": "Fixtures.Transform.Base",
+      "kind": "affine",
+      "scale": { "kind": "rational", "numerator": "5", "denominator": "9" },
+      "offset": { "kind": "integer", "value": "32" },
+      "direction": "bidirectional",
+      "exactness": "exact",
+      "overflow": "checked",
+      "rounding": "none",
+      "inverse": "required",
+      "composition": "allowed"
+    }
+  ]
+}

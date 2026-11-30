@@ -64,6 +64,8 @@ See [Generator v2 definition CLI](generator-v2-cli.md) for portable `validate`, 
 
 See [Generator v2 materialized C#](generator-v2-materialization.md) for deterministic source export, selective scope, committed output, and CI drift checking.
 
+See [ReferenceData-readiness fixtures](reference-data-readiness-fixtures.md) for the synthetic cross-delivery proving slice and its explicit numeric-transform capability boundary.
+
 See [Generated value semantics](value-semantics.md) for the legacy closed-catalog and open-value profiles, invalid/default behavior, conversion rules, and persistence identities shared by the current C# generators.
 
 ## Quick Start (Package)

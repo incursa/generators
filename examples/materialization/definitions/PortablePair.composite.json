@@ -1,1 +1,19 @@
-{"schemaVersion":"2.0","family":"composite","id":"Examples.PortablePair","parts":[{"name":"left","type":"string"},{"name":"right","type":"int32"}],"encoding":{"delimiter":"|","escape":"backslash"}}
+{
+  "schemaVersion": "2.0",
+  "family": "composite",
+  "id": "Examples.PortablePair",
+  "parts": [
+    { "name": "kind", "type": "string" },
+    { "name": "sequence", "type": "uint64" },
+    { "name": "qualifier", "type": "string", "optional": true }
+  ],
+  "encoding": {
+    "kind": "delimited",
+    "delimiter": "~",
+    "escape": "percent",
+    "version": "1",
+    "normalization": "trim",
+    "maximumLength": 128,
+    "jsonRepresentation": "scalar"
+  }
+}

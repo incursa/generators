@@ -3,7 +3,7 @@
 // Definition: Examples.PortablePair; Source: PortablePair.composite.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: composite.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: 68ecbb388390e77dbac693fea2fcac59690edd39e23720df1e527e526c073ac7
+// Payload-SHA256: c676f73cdc7766ea8e58510043bb6ed412e26b3ecda5f9940a80d3d573317b13
 #nullable enable
 namespace Examples;
 
@@ -14,35 +14,39 @@ public readonly partial struct PortablePair : global::System.IEquatable<Portable
     public bool IsDefined => canonicalValue is not null;
     public string Value => canonicalValue ?? throw new global::System.InvalidOperationException("PortablePair is undefined.");
 
-    public string Left { get; }
-    public int Right { get; }
+    public string Kind { get; }
+    public ulong Sequence { get; }
+    public string? Qualifier { get; }
 
-    private PortablePair(string canonicalValue, string p0, int p1)
+    private PortablePair(string canonicalValue, string p0, ulong p1, string? p2)
     {
         this.canonicalValue = canonicalValue;
-        Left = p0;
-        Right = p1;
+        Kind = p0;
+        Sequence = p1;
+        Qualifier = p2;
     }
 
-    private const string Delimiter = "|";
-    private static readonly string EscapeMode = "backslash";
-    private static readonly string? EncodingVersion = null;
-    private const int MaximumLength = int.MaxValue;
+    private const string Delimiter = "~";
+    private static readonly string EscapeMode = "percent";
+    private static readonly string? EncodingVersion = "1";
+    private const int MaximumLength = 128;
 
-    public static PortablePair Create(string p0, int p1)
+    public static PortablePair Create(string p0, ulong p1, string? p2)
     {
-        if (!TryCreate(p0, p1, out var result))
+        if (!TryCreate(p0, p1, p2, out var result))
             throw new global::System.ArgumentException("The logical parts cannot be represented by the composite encoding.");
         return result;
     }
 
-    public static bool TryCreate(string p0, int p1, out PortablePair result)
+    public static bool TryCreate(string p0, ulong p1, string? p2, out PortablePair result)
     {
         result = default;
         if (p0 is null) return false;
-        var raw = new string?[] { p0, p1.ToString(global::System.Globalization.CultureInfo.InvariantCulture), };
+        p0 = p0.Trim();
+        if (p2 is not null) p2 = p2.Trim();
+        var raw = new string?[] { p0, p1.ToString(global::System.Globalization.CultureInfo.InvariantCulture), p2 is null ? null : p2, };
         if (EscapeMode == "none") foreach (var item in raw) if (item is not null && item.Contains(Delimiter, global::System.StringComparison.Ordinal)) return false;
-        var last = 1;
+        var last = 2;
         while (last >= 0 && raw[last] is null) last--;
         for (var i = 0; i <= last; i++) if (raw[i] is null) return false;
         var encoded = new global::System.Collections.Generic.List<string>();
@@ -50,7 +54,7 @@ public readonly partial struct PortablePair : global::System.IEquatable<Portable
         for (var i = 0; i <= last; i++) encoded.Add(EncodeSegment(raw[i]!));
         var canonical = global::System.String.Join(Delimiter, encoded);
         if (canonical.Length > MaximumLength) return false;
-        result = new PortablePair(canonical, p0, p1);
+        result = new PortablePair(canonical, p0, p1, p2);
         return true;
     }
 
@@ -71,12 +75,17 @@ public readonly partial struct PortablePair : global::System.IEquatable<Portable
             if (segments.Count == 0 || !global::System.String.Equals(segments[0], EncodingVersion, global::System.StringComparison.Ordinal)) return false;
             offset = 1;
         }
-        var count = segments.Count - offset; if (count < 2 || count > 2) return false;
+        var count = segments.Count - offset; if (count < 2 || count > 3) return false;
         string p0;
         p0 = segments[offset + 0];
-        int p1;
-        if (!global::System.Int32.TryParse(segments[offset + 1], global::System.Globalization.NumberStyles.Integer, global::System.Globalization.CultureInfo.InvariantCulture, out p1)) return false;
-        if (!TryCreate(p0, p1, out result)) return false;
+        ulong p1;
+        if (!global::System.UInt64.TryParse(segments[offset + 1], global::System.Globalization.NumberStyles.Integer, global::System.Globalization.CultureInfo.InvariantCulture, out p1)) return false;
+        string? p2 = default;
+        if (count > 2)
+        {
+            p2 = segments[offset + 2];
+        }
+        if (!TryCreate(p0, p1, p2, out result)) return false;
         return global::System.String.Equals(result.Value, value, global::System.StringComparison.Ordinal);
     }
 

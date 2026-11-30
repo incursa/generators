@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Examples.GuidToken",
+  "storage": "guid",
+  "defaultBehavior": "invalid"
+}

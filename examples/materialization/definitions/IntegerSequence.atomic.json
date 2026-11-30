@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Examples.IntegerSequence",
+  "storage": "int64",
+  "defaultBehavior": "invalid",
+  "validation": { "minimum": { "kind": "integer", "value": "1" } }
+}

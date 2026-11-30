@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Examples.AreaValue",
+  "storage": "decimal",
+  "defaultBehavior": "invalid",
+  "normalization": ["canonicalDecimal"],
+  "validation": { "minimum": { "kind": "integer", "value": "0" } }
+}

@@ -3,7 +3,7 @@
 // Definition: Examples.PortableValue; Source: PortableValue.atomic.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: atomic.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: db67c76786556988c04c156c89b4a4b274431fe6ad5097a8a4df448ef3349d8f
+// Payload-SHA256: e5a885e50cdb56d9b5857e92fec55b7f9442d3978e53872213a126d2c3579eed
 #nullable enable
 namespace Examples;
 
@@ -25,11 +25,20 @@ public readonly partial struct PortableValue : global::System.IEquatable<Portabl
     private static string Normalize(string value)
     {
         value = value.Trim();
+        value = value.ToUpperInvariant();
         return value;
     }
 
+    private static readonly global::System.Text.RegularExpressions.Regex ValidationPattern = new(
+        "^[A-Z]+$",
+        global::System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+        global::System.TimeSpan.FromSeconds(1));
+
     private static bool IsValid(string value)
     {
+        if (value.Length > 12) return false;
+        if (value.Length < 2) return false;
+        if (!ValidationPattern.IsMatch(value)) return false;
         return true;
     }
 

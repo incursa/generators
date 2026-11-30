@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "2.0",
+  "backend": "typescript",
+  "profileVersion": "2.0",
+  "target": { "module": "esm" },
+  "naming": { "typeCase": "pascal", "memberCase": "camel" },
+  "representations": { "integer": "bigint", "exactDecimal": "decimal.js" },
+  "numericLimits": { "maximumIntegerBits": 256 },
+  "capabilities": { "catalog.staticMetadata": true }
+}

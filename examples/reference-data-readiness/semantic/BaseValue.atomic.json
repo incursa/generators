@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Fixtures.Transform.Base",
+  "storage": "decimal"
+}
