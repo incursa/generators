@@ -1,6 +1,6 @@
 # Incursa.Generators
 
-`Incursa.Generators` is a Roslyn source generator package for creating strongly typed domain models from JSON and XML definition files.
+`Incursa.Generators` is a Roslyn source generator package for creating strongly typed domain models from supported JSON definition files. XML application definitions use the separate deterministic CLI workflow.
 
 It is designed for teams that want consistency, type safety, and low-boilerplate patterns for identifiers, enums, and DTO-style models.
 
@@ -9,7 +9,7 @@ It is designed for teams that want consistency, type safety, and low-boilerplate
 - String-backed value types
 - GUID-backed and FastId-backed identifiers
 - Number-backed and string-backed enums
-- Multi-value and generic-backed types
+- Multi-value types
 - DTO and entity models
 - Generator v2 BCL-only atomic values
 - Generator v2 compact rich catalogs with static typed metadata
@@ -121,6 +121,7 @@ The complete capability and omission policy is documented in [the Generator v2 c
 - Immutable generator options: <https://github.com/incursa/generators/blob/main/docs/architecture/generator-options.md>
 - Generator v2 atomic values: <https://github.com/incursa/generators/blob/main/docs/atomic-values.md>
 - Generator v2 composite values: <https://github.com/incursa/generators/blob/main/docs/composite-values.md>
+- Retired and unsupported surfaces: <https://github.com/incursa/generators/blob/main/docs/guides/retired-generator-surfaces.md>
 - Sample inputs: <https://github.com/incursa/generators/tree/main/examples>
 
 ## Support

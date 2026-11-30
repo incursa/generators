@@ -2,7 +2,7 @@
 
 This repository now contains two generation approaches:
 
-- [`src/Incursa.Generators`](/C:/src/incursa/generators/src/Incursa.Generators): Roslyn source generators for project-local JSON/XML driven type generation.
+- [`src/Incursa.Generators`](/C:/src/incursa/generators/src/Incursa.Generators): Roslyn source generators for supported project-local JSON definitions.
 - [`src/Incursa.Generators.Tool`](/C:/src/incursa/generators/src/Incursa.Generators.Tool): the deterministic .NET tool for portable definition validation/migration and explicit app-definition generation.
 
 The deterministic tool exists for scenarios where generated outputs should be explicit, versionable, and able to target multiple projects without hidden build-time orchestration.
