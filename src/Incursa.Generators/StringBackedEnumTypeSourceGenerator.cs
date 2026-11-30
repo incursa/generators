@@ -68,7 +68,7 @@ public sealed class StringBackedEnumTypeSourceGenerator : IIncrementalGenerator
                         continue;
                     }
 
-                    productionContext.AddSource(fileName, source);
+                    productionContext.AddSource(CSharpEmission.HintName(file.Content ?? file.Path, fileName), source);
                 }
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
@@ -77,7 +77,7 @@ public sealed class StringBackedEnumTypeSourceGenerator : IIncrementalGenerator
             }
             catch (Exception ex)
             {
-                GeneratorDiagnostics.ReportError(productionContext, "StringBackedEnumTypeSourceGenerator failed.", ex, file.Path);
+                GeneratorDiagnostics.ReportError(productionContext, $"StringBackedEnumTypeSourceGenerator failed: {ex.Message}", ex, file.Path);
             }
         });
     }
@@ -131,6 +131,8 @@ public sealed class StringBackedEnumTypeSourceGenerator : IIncrementalGenerator
 
             var name = GetRequiredString(root, "name", sourceFilePath);
             var namespaceName = GetRequiredString(root, "namespace", sourceFilePath);
+            CSharpEmission.RequireIdentifier(name, "type", sourceFilePath);
+            CSharpEmission.RequireNamespace(namespaceName, sourceFilePath);
             var defaultBehavior = ParseDefaultBehavior(root, sourceFilePath);
             var propertyStorage = ParsePropertyStorage(root, sourceFilePath);
             var comparison = ParseComparison(root, sourceFilePath);
@@ -152,13 +154,13 @@ public sealed class StringBackedEnumTypeSourceGenerator : IIncrementalGenerator
                 trimInput);
 
             var results = new List<(string fileName, string source)>();
-            AddGeneratedSource(results, $"{namespaceName}.{name}.g.cs", StringBackedEnumTypeGenerator.Generate(generatorParams, null));
-            AddGeneratedSource(results, $"{namespaceName}.{name}.Data.g.cs", StringBackedEnumTypeGenerator.GenerateDataFile(generatorParams, null));
-            AddGeneratedSource(results, $"{namespaceName}.{name}.Converters.g.cs", StringBackedEnumTypeGenerator.GenerateConvertersFile(generatorParams, null));
+            AddGeneratedSource(results, CSharpEmission.GeneratedFileName($"{namespaceName}.{name}.g.cs"), StringBackedEnumTypeGenerator.Generate(generatorParams, null));
+            AddGeneratedSource(results, CSharpEmission.GeneratedFileName($"{namespaceName}.{name}.Data.g.cs"), StringBackedEnumTypeGenerator.GenerateDataFile(generatorParams, null));
+            AddGeneratedSource(results, CSharpEmission.GeneratedFileName($"{namespaceName}.{name}.Converters.g.cs"), StringBackedEnumTypeGenerator.GenerateConvertersFile(generatorParams, null));
 
             if (ValueConverterConfig.IsEnabled)
             {
-                AddGeneratedSource(results, $"{namespaceName}.{name}ValueConverter.g.cs", StringBackedEnumTypeGenerator.GenerateValueConverter(generatorParams, null));
+                AddGeneratedSource(results, CSharpEmission.GeneratedFileName($"{namespaceName}.{name}ValueConverter.g.cs"), StringBackedEnumTypeGenerator.GenerateValueConverter(generatorParams, null));
             }
 
             return results.Count > 0 ? results : null;

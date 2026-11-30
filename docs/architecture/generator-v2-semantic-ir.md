@@ -2,6 +2,8 @@
 
 Status: implemented language-neutral IR baseline, version 2.0.
 
+Target-specific source safety is applied after semantic validation. For the reference backend, see [Generator v2 C# emission safety](generator-v2-csharp-emission-safety.md).
+
 Generator v2 uses one compiler pipeline:
 
 ```text

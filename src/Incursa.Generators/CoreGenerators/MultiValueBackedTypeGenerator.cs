@@ -109,7 +109,7 @@ public static class MultiValueBackedTypeGenerator
                 {
                     if (f.ConstantValue != null)
                     {
-                        return f.ConstantValue;
+                        return CSharpEmission.InterpolatedStringText(f.ConstantValue);
                     }
 
                     if (f.ConstantTypeValue != null)
@@ -119,7 +119,7 @@ public static class MultiValueBackedTypeGenerator
 
                     if (f.IsNullable)
                     {
-                        return $"{{{f.FieldName.ToLowerInvariant()}?.ToString() ?? \"{f.NullIdentifier}\"}}";
+                        return $"{{{f.FieldName.ToLowerInvariant()}?.ToString() ?? {CSharpEmission.StringLiteral(f.NullIdentifier)}}}";
                     }
 
                     return $"{{{f.FieldName.ToLowerInvariant()}}}";
@@ -127,10 +127,10 @@ public static class MultiValueBackedTypeGenerator
                 + (hasBookend ? "{Bookend}" : "")
                 + "\"";
 
-            var bookendConst = hasBookend ? $"\r\n    public const string Bookend = \"{relatedClass.Bookend}\";" : string.Empty;
+            var bookendConst = hasBookend ? $"\r\n    public const string Bookend = {CSharpEmission.StringLiteral(relatedClass.Bookend)};" : string.Empty;
 
             return $$"""
-    public const string Separator = "{{relatedClass.Separator ?? "|"}}";{{bookendConst}}
+    public const string Separator = {{CSharpEmission.StringLiteral(relatedClass.Separator ?? "|")}};{{bookendConst}}
 
     [System.Diagnostics.CodeAnalysis.SetsRequiredMembers]
     public {{relatedClass.Name}}({{ctorParameters}})
@@ -148,12 +148,12 @@ public static class MultiValueBackedTypeGenerator
             var regexParts = new List<string>();
             foreach (var field in relatedClass.Fields)
             {
-                string prefix = string.IsNullOrWhiteSpace(field.SerializedName) ? string.Empty : $"{field.SerializedName}=";
+                string prefix = string.IsNullOrWhiteSpace(field.SerializedName) ? string.Empty : CSharpEmission.InterpolatedStringText(field.SerializedName + "=");
                 string value;
 
                 if (field.ConstantValue != null)
                 {
-                    formatParts.Add(prefix + field.ConstantValue);
+                    formatParts.Add(prefix + CSharpEmission.InterpolatedStringText(field.ConstantValue));
                     regexParts.Add(prefix + field.ConstantValue);
                 }
                 else if (field.ConstantTypeValue != null)
@@ -165,7 +165,7 @@ public static class MultiValueBackedTypeGenerator
                 {
                     if (field.IsNullable)
                     {
-                        formatParts.Add(prefix + $"{{{field.FieldName}?.ToString() ?? \"{field.NullIdentifier}\"}}");
+                        formatParts.Add(prefix + $"{{{field.FieldName}?.ToString() ?? {CSharpEmission.StringLiteral(field.NullIdentifier)}}}");
                         regexParts.Add(prefix + $"{{{field.FieldName}}}");
                     }
                     else
@@ -216,8 +216,10 @@ public static class MultiValueBackedTypeGenerator
                 }
             }
 
-            var bookendConst = hasBookend ? $"    public const string Bookend = \"{relatedClass.Bookend}\";\r\n" : string.Empty;
-            var regexString = hasBookend ? $"@$\"(?:{{Bookend}})?{regexPattern}(?:{{Bookend}})?\"" : $"@\"{regexPattern}\"";
+            var bookendConst = hasBookend ? $"    public const string Bookend = {CSharpEmission.StringLiteral(relatedClass.Bookend)};\r\n" : string.Empty;
+            var regexString = hasBookend
+                ? $"$\"(?:{{Bookend}})?{CSharpEmission.InterpolatedStringText(regexPattern)}(?:{{Bookend}})?\""
+                : CSharpEmission.StringLiteral(regexPattern);
 
             return $$"""
 {{bookendConst}}    public const string RegexString = {{regexString}};
@@ -249,7 +251,7 @@ public static class MultiValueBackedTypeGenerator
             var hasNonStringFields = nonConstantFields.Any(f => !f.IsString);
 
             var tryParse = hasNonStringFields
-                ? string.Join("\r\n                  && ", nonConstantFields.Where(f => !f.IsString).Select((f, i) => f.IsNullable ? $"TryParseNullable(split[{i}], \"{f.NullIdentifier}\", out {f.FieldType}? {f.FieldName.ToLowerInvariant()})" : $"{f.FieldType}.TryParse(split[{i}], out {f.FieldType} {f.FieldName.ToLowerInvariant()})"))
+                ? string.Join("\r\n                  && ", nonConstantFields.Where(f => !f.IsString).Select((f, i) => f.IsNullable ? $"TryParseNullable(split[{i}], {CSharpEmission.StringLiteral(f.NullIdentifier)}, out {f.FieldType}? {f.FieldName.ToLowerInvariant()})" : $"{f.FieldType}.TryParse(split[{i}], out {f.FieldType} {f.FieldName.ToLowerInvariant()})"))
                 : null;
 
             var tryParseConstructorParams = string.Join(", ", relatedClass.Fields.Where(f => f.ConstantValue == null && f.ConstantTypeValue == null).Select(f =>
@@ -258,7 +260,7 @@ public static class MultiValueBackedTypeGenerator
                 {
                     if (f.IsNullable)
                     {
-                        return $"NullableString(split[{nonConstantFields.IndexOf(f)}], \"{f.NullIdentifier}\")";
+                        return $"NullableString(split[{nonConstantFields.IndexOf(f)}], {CSharpEmission.StringLiteral(f.NullIdentifier)})";
                     }
 
                     return $"split[{nonConstantFields.IndexOf(f)}]";
@@ -316,7 +318,7 @@ public static class MultiValueBackedTypeGenerator
                     if (!field.IsString)
                     {
                         parseVars.Add($"            if (!{field.FieldType}.TryParse(match.Groups[\"{field.FieldName.ToLowerInvariant()}\"].Value, out {field.FieldType} {field.FieldName.ToLowerInvariant()})) return false;");
-                        validationChecks.Add($"            if ({field.FieldName.ToLowerInvariant()} != {field.FieldType}.Parse(\"{field.ConstantValue}\")) return false;");
+                        validationChecks.Add($"            if ({field.FieldName.ToLowerInvariant()} != {field.FieldType}.Parse({CSharpEmission.StringLiteral(field.ConstantValue)})) return false;");
                     }
                 }
                 else if (field.ConstantTypeValue != null)
@@ -330,7 +332,7 @@ public static class MultiValueBackedTypeGenerator
                     {
                         if (field.IsNullable)
                         {
-                            parseVars.Add($"            var {field.FieldName.ToLowerInvariant()} = NullableString(match.Groups[\"{field.FieldName.ToLowerInvariant()}\"].Value, \"{field.NullIdentifier}\");");
+                            parseVars.Add($"            var {field.FieldName.ToLowerInvariant()} = NullableString(match.Groups[{CSharpEmission.StringLiteral(field.FieldName.ToLowerInvariant())}].Value, {CSharpEmission.StringLiteral(field.NullIdentifier)});");
                         }
                         else
                         {
@@ -341,7 +343,7 @@ public static class MultiValueBackedTypeGenerator
                     {
                         if (field.IsNullable)
                         {
-                            parseVars.Add($"            if (!TryParseNullable(match.Groups[\"{field.FieldName.ToLowerInvariant()}\"].Value, \"{field.NullIdentifier}\", out {field.FieldType}? {field.FieldName.ToLowerInvariant()})) return false;");
+                            parseVars.Add($"            if (!TryParseNullable(match.Groups[{CSharpEmission.StringLiteral(field.FieldName.ToLowerInvariant())}].Value, {CSharpEmission.StringLiteral(field.NullIdentifier)}, out {field.FieldType}? {field.FieldName.ToLowerInvariant()})) return false;");
                         }
                         else
                         {

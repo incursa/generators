@@ -69,7 +69,7 @@ internal static class GeneratorDiagnostics
 
         if (!string.IsNullOrEmpty(filePath))
         {
-            messageBuilder.AppendLine($"File: {filePath}");
+            messageBuilder.Append($"File: {filePath}. ");
         }
 
         messageBuilder.Append(message);

@@ -5,12 +5,10 @@ namespace Incursa.Generators;
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
-using Microsoft.CodeAnalysis.CSharp;
 
 #pragma warning disable MA0051 // Source-generation templates are intentionally emitted by cohesive methods.
 
@@ -259,7 +257,7 @@ public static class StringBackedEnumTypeGenerator
                 return false;
             }
 
-            literal = QuoteString(element.GetString()!);
+            literal = CSharpEmission.StringLiteral(element.GetString()!);
             return true;
         }
 
@@ -305,7 +303,7 @@ public static class StringBackedEnumTypeGenerator
 
         if (string.Equals(underlying, "string", StringComparison.Ordinal))
         {
-            literal = QuoteString(rawValue);
+            literal = CSharpEmission.StringLiteral(rawValue);
             return true;
         }
 
@@ -325,46 +323,7 @@ public static class StringBackedEnumTypeGenerator
     }
 
     private static bool TryFormatNumericLiteral(string raw, string underlyingType, out string literal, out string error)
-    {
-        literal = string.Empty;
-        error = string.Empty;
-        const NumberStyles integerStyle = NumberStyles.AllowLeadingSign;
-        var invariant = CultureInfo.InvariantCulture;
-
-        switch (underlyingType)
-        {
-            case "sbyte" when sbyte.TryParse(raw, integerStyle, invariant, out var sbyteValue):
-                literal = $"(sbyte){sbyteValue.ToString(invariant)}";
-                return true;
-            case "byte" when byte.TryParse(raw, integerStyle, invariant, out var byteValue):
-                literal = $"(byte){byteValue.ToString(invariant)}";
-                return true;
-            case "short" when short.TryParse(raw, integerStyle, invariant, out var shortValue):
-                literal = $"(short){shortValue.ToString(invariant)}";
-                return true;
-            case "ushort" when ushort.TryParse(raw, integerStyle, invariant, out var ushortValue):
-                literal = $"(ushort){ushortValue.ToString(invariant)}";
-                return true;
-            case "int" when int.TryParse(raw, integerStyle, invariant, out var intValue):
-                literal = intValue.ToString(invariant);
-                return true;
-            case "uint" when uint.TryParse(raw, integerStyle, invariant, out var uintValue):
-                literal = uintValue.ToString(invariant) + "U";
-                return true;
-            case "long" when long.TryParse(raw, integerStyle, invariant, out var longValue):
-                literal = longValue.ToString(invariant) + "L";
-                return true;
-            case "ulong" when ulong.TryParse(raw, integerStyle, invariant, out var ulongValue):
-                literal = ulongValue.ToString(invariant) + "UL";
-                return true;
-            case "decimal" when decimal.TryParse(raw, NumberStyles.Float, invariant, out var decimalValue):
-                literal = decimalValue.ToString("G29", invariant) + "M";
-                return true;
-            default:
-                error = $"'{raw}' is outside the range or literal form supported by '{underlyingType}'.";
-                return false;
-        }
-    }
+        => CSharpEmission.TryNumericLiteral(raw, underlyingType, out literal, out error);
 
     private static string GenerateMainFile(GeneratorParams relatedClass)
     {
@@ -592,7 +551,7 @@ public readonly partial record struct {{relatedClass.Name}}
 
         foreach (var value in relatedClass.ValueDefinitions)
         {
-            sb.Append("    public const string ").Append(value.Name).Append("Value = ").Append(QuoteString(value.Value)).AppendLine(";");
+            sb.Append("    public const string ").Append(value.Name).Append("Value = ").Append(CSharpEmission.StringLiteral(value.Value)).AppendLine(";");
         }
 
         var constValues = sb.ToString();
@@ -601,7 +560,7 @@ public readonly partial record struct {{relatedClass.Name}}
         foreach (var value in relatedClass.ValueDefinitions)
         {
             sb.Append("    public const string ").Append(value.Name).Append("DisplayName = ")
-                .Append(QuoteString(value.DisplayName ?? value.Name)).AppendLine(";");
+                .Append(CSharpEmission.StringLiteral(value.DisplayName ?? value.Name)).AppendLine(";");
         }
 
         var constDisplayNames = sb.ToString();
@@ -613,7 +572,7 @@ public readonly partial record struct {{relatedClass.Name}}
             if (!string.IsNullOrEmpty(value.Documentation))
             {
                 sb.AppendLine("    /// <summary>");
-                sb.Append("    /// ").AppendLine(EscapeXmlDocumentation(value.Documentation!));
+                sb.Append("    /// ").AppendLine(CSharpEmission.XmlDocumentationLines(value.Documentation!, "    "));
                 sb.AppendLine("    /// </summary>");
             }
 
@@ -890,7 +849,7 @@ public readonly partial record struct {{relatedClass.Name}}
         sb.AppendLine("    {");
         foreach (var value in values)
         {
-            sb.Append("        ").Append(QuoteString(value)).AppendLine(",");
+            sb.Append("        ").Append(CSharpEmission.StringLiteral(value)).AppendLine(",");
         }
 
         sb.Append("    }");
@@ -903,7 +862,7 @@ public readonly partial record struct {{relatedClass.Name}}
         for (var i = 0; i < relatedClass.ValueDefinitions.Count; i++)
         {
             var lookupValue = relatedClass.TrimInput ? relatedClass.ValueDefinitions[i].Value.Trim() : relatedClass.ValueDefinitions[i].Value;
-            sb.Append("        dictionary.Add(").Append(QuoteString(lookupValue)).Append(", ").Append(i + identityOffset).AppendLine(");");
+            sb.Append("        dictionary.Add(").Append(CSharpEmission.StringLiteral(lookupValue)).Append(", ").Append(i + identityOffset).AppendLine(");");
         }
 
         return sb.ToString();
@@ -980,10 +939,7 @@ public readonly partial record struct {{relatedClass.Name}}
 
     private static void ValidateIdentifier(string identifier, string kind, string source)
     {
-        if (!SyntaxFacts.IsValidIdentifier(identifier))
-        {
-            throw new InvalidOperationException($"Invalid {kind} identifier '{identifier}' in {source}.");
-        }
+        CSharpEmission.RequireIdentifier(identifier, kind, source);
     }
 
     private static string GetRequiredAttribute(
@@ -1020,60 +976,6 @@ public readonly partial record struct {{relatedClass.Name}}
         "ordinal" => ParsingComparison.Ordinal,
         _ => throw new InvalidOperationException($"Unsupported stringComparison '{value}'. Expected 'ordinal' or 'ordinalIgnoreCase'."),
     };
-
-    private static string QuoteString(string value)
-    {
-        var sb = new StringBuilder(value.Length + 2);
-        sb.Append('"');
-        foreach (var character in value)
-        {
-            switch (character)
-            {
-                case '\\':
-                    sb.Append("\\\\");
-                    break;
-                case '"':
-                    sb.Append("\\\"");
-                    break;
-                case '\r':
-                    sb.Append("\\r");
-                    break;
-                case '\n':
-                    sb.Append("\\n");
-                    break;
-                case '\t':
-                    sb.Append("\\t");
-                    break;
-                case '\0':
-                    sb.Append("\\0");
-                    break;
-                case '\b':
-                    sb.Append("\\b");
-                    break;
-                case '\f':
-                    sb.Append("\\f");
-                    break;
-                default:
-                    if (char.IsControl(character) || character is '\u2028' or '\u2029')
-                    {
-                        sb.Append("\\u").Append(((int)character).ToString("x4", CultureInfo.InvariantCulture));
-                    }
-                    else
-                    {
-                        sb.Append(character);
-                    }
-
-                    break;
-            }
-        }
-
-        return sb.Append('"').ToString();
-    }
-
-    private static string EscapeXmlDocumentation(string value) => value
-        .Replace("&", "&amp;")
-        .Replace("<", "&lt;")
-        .Replace(">", "&gt;");
 
     public readonly record struct GeneratorParams
     {

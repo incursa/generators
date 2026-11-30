@@ -52,7 +52,7 @@ public static class DtoEntityGenerator
 
                 if (!string.IsNullOrEmpty(p.Regex))
                 {
-                    validationAttributes.Add($"[RegularExpression(@\"{p.Regex}\")]");
+                    validationAttributes.Add($"[RegularExpression({CSharpEmission.StringLiteral(p.Regex!)})]");
                 }
             }
             else if (p.Type is "int" or "long" or "decimal" or "float" or "double")
@@ -82,7 +82,7 @@ public static class DtoEntityGenerator
                 : string.Empty;
 
             var jsonPropertyAttributeString = !string.IsNullOrEmpty(p.JsonProperty)
-                ? $"[JsonPropertyName(\"{p.JsonProperty}\")]\r\n{indentation}"
+                ? $"[JsonPropertyName({CSharpEmission.StringLiteral(p.JsonProperty!)})]\r\n{indentation}"
                 : string.Empty;
 
             var jsonIgnoreAttribute = !string.IsNullOrEmpty(p.Expression) && string.IsNullOrEmpty(p.JsonProperty)
@@ -92,7 +92,7 @@ public static class DtoEntityGenerator
             var accessorType = p.IsSettable ? "set" : "init";
 
             var documentationString = !string.IsNullOrEmpty(p.Documentation)
-                ? $"\r\n{indentation}/// <summary>\r\n{indentation}/// {(p.IsSettable ? "Gets or sets" : "Gets")} the {p.Name} property.\r\n{indentation}/// </summary>\r\n{indentation}/// <remarks>\r\n{indentation}/// {p.Documentation}\r\n{indentation}/// </remarks>"
+                ? $"\r\n{indentation}/// <summary>\r\n{indentation}/// {(p.IsSettable ? "Gets or sets" : "Gets")} the {p.Name} property.\r\n{indentation}/// </summary>\r\n{indentation}/// <remarks>\r\n{indentation}/// {CSharpEmission.XmlDocumentationLines(p.Documentation!, indentation)}\r\n{indentation}/// </remarks>"
                 : $"\r\n{indentation}/// <summary>\r\n{indentation}/// {(p.IsSettable ? "Gets or sets" : "Gets")} the {p.Name} property.\r\n{indentation}/// </summary>";
 
             if (!string.IsNullOrEmpty(p.Expression))
@@ -119,7 +119,7 @@ public static class DtoEntityGenerator
         var nestedEntitiesString = string.Join("\r\n\r\n", nestedEntityClasses);
 
         var classDocumentation = !string.IsNullOrEmpty(entity.Documentation)
-            ? $"\r\n{classIndentation}/// <summary>\r\n{classIndentation}/// {entity.Documentation}\r\n{classIndentation}/// </summary>\r\n"
+            ? $"\r\n{classIndentation}/// <summary>\r\n{classIndentation}/// {CSharpEmission.XmlDocumentationLines(entity.Documentation!, classIndentation)}\r\n{classIndentation}/// </summary>\r\n"
             : string.Empty;
 
         var accessibility = string.IsNullOrEmpty(entity.Accessibility) ? "public" : entity.Accessibility;

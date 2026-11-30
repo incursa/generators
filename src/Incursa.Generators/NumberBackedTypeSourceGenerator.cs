@@ -67,7 +67,7 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
                         GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName);
                         continue;
                     }
-                    productionContext.AddSource(fileName, source);
+                    productionContext.AddSource(CSharpEmission.HintName(file.Content ?? file.Path, fileName), source);
                 }
             }
             catch (Exception ex)
@@ -126,7 +126,11 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
                 throw new InvalidDataException($"Properties 'name' and 'namespace' must be non-empty in '{sourceFilePath}'.");
             }
 
+            CSharpEmission.RequireIdentifier(name!, "type", sourceFilePath);
+            CSharpEmission.RequireNamespace(namespaceName!, sourceFilePath);
+
             var numberType = root.TryGetProperty("type", out var typeElement) ? typeElement.GetString() : "int";
+            CSharpEmission.RequireTypeName(numberType ?? "int", sourceFilePath);
 
             var enumValues = new List<(string Value, string Name, string? DisplayName)>();
             foreach (var valueProperty in valuesElement.EnumerateObject())
@@ -134,6 +138,7 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var valueName = valueProperty.Name;
+                CSharpEmission.RequireIdentifier(valueName, "member", sourceFilePath);
                 var valueObj = valueProperty.Value;
                 if (!valueObj.TryGetProperty("value", out var valueElement))
                 {
@@ -141,6 +146,7 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
                 }
 
                 var value = valueElement.GetRawText();
+                CSharpEmission.RequireExpression(value, "numeric-value", sourceFilePath);
                 var displayName = valueObj.TryGetProperty("display", out var displayElement)
                     ? displayElement.GetString()
                     : valueName;
@@ -163,6 +169,8 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
                     var propType = prop.TryGetProperty("type", out var t) ? t.GetString() : null;
                     if (!string.IsNullOrEmpty(propName) && !string.IsNullOrEmpty(propType))
                     {
+                        CSharpEmission.RequireIdentifier(propName!, "property", sourceFilePath);
+                        CSharpEmission.RequireTypeName(propType!, sourceFilePath);
                         additionalProperties.Add((propType!, propName!));
                     }
                 }
@@ -185,7 +193,7 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
                 return null;
             }
 
-            var fileName = $"{namespaceName!}.{name!}.g.cs";
+            var fileName = CSharpEmission.GeneratedFileName($"{namespaceName!}.{name!}.g.cs");
             var results = new List<(string fileName, string source)> { (fileName, generatedCode!) };
 
             // Generate ValueConverter if path is configured
@@ -194,7 +202,7 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
                 var converterCode = NumberBackedEnumTypeGenerator.GenerateValueConverter(genParams, null);
                 if (!string.IsNullOrEmpty(converterCode))
                 {
-                    var converterFileName = $"{namespaceName!}.{name!}ValueConverter.g.cs";
+                    var converterFileName = CSharpEmission.GeneratedFileName($"{namespaceName!}.{name!}ValueConverter.g.cs");
                     results.Add((converterFileName, converterCode!));
                 }
             }

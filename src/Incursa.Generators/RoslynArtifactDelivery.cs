@@ -2,7 +2,6 @@ namespace Incursa.Generators;
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Incursa.Generators.Engine;
 using Microsoft.CodeAnalysis;
@@ -18,7 +17,7 @@ public static class RoslynArtifactDelivery
         return result.Artifacts
             .Where(static artifact => string.Equals(artifact.Kind, "source", StringComparison.Ordinal))
             .OrderBy(static artifact => artifact.RelativePath, StringComparer.Ordinal)
-            .Select(static artifact => new RoslynSourceArtifact(CreateHintName(artifact.RelativePath), artifact))
+            .Select(static artifact => new RoslynSourceArtifact(CSharpEmission.HintName(artifact.RelativePath), artifact))
             .ToArray();
     }
 
@@ -29,7 +28,4 @@ public static class RoslynArtifactDelivery
             context.AddSource(source.HintName, SourceText.From(source.Artifact.Content, Encoding.UTF8));
         }
     }
-
-    private static string CreateHintName(string relativePath) =>
-        $"{ContentHash.Compute(relativePath).Substring(0, 16)}.{Path.GetFileName(relativePath)}";
 }

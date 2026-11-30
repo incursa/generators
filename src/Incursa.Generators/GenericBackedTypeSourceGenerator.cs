@@ -62,7 +62,7 @@ public sealed class GenericBackedTypeSourceGenerator : IIncrementalGenerator
                         GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName);
                         continue;
                     }
-                    productionContext.AddSource(fileName, source);
+                    productionContext.AddSource(CSharpEmission.HintName(file.Content ?? file.Path, fileName), source);
                 }
             }
             catch (Exception ex)

@@ -335,7 +335,7 @@ public readonly partial record struct {{relatedClass.Name}}
           IComparable<{{relatedClass.Name}}>,
           IEquatable<{{relatedClass.Name}}>
 {
-    public const string RegexString = @"{{relatedClass.RegexMatch}}";
+    public const string RegexString = {{CSharpEmission.StringLiteral(relatedClass.RegexMatch ?? string.Empty)}};
     public const string ExactRegexString = $"^{RegexString}$";
     public static Regex ValidationRegex = new Regex(ExactRegexString, RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(1000));
 
@@ -368,7 +368,7 @@ public readonly partial record struct {{relatedClass.Name}}
 
         if (!ValidationRegex.IsMatch(value))
         {
-            throw new ArgumentOutOfRangeException($"The value {value} does not match the expected regular expression: " + @"'{{relatedClass.RegexMatch}}'");
+            throw new ArgumentOutOfRangeException($"The value {value} does not match the expected regular expression: " + {{CSharpEmission.StringLiteral("'" + (relatedClass.RegexMatch ?? string.Empty) + "'")}});
         }
     }
 
@@ -458,7 +458,7 @@ public readonly partial record struct {{relatedClass.Name}}
             return new {{relatedClass.Name}}(value);
         }
 
-        throw new ArgumentOutOfRangeException($"The value {value} does not match the expected regular expression: " + @"'{{relatedClass.RegexMatch}}'");
+        throw new ArgumentOutOfRangeException($"The value {value} does not match the expected regular expression: " + {{CSharpEmission.StringLiteral("'" + (relatedClass.RegexMatch ?? string.Empty) + "'")}});
     }
 
     public class {{relatedClass.Name}}JsonConverter : JsonConverter<{{relatedClass.Name}}>
