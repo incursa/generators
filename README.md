@@ -12,6 +12,7 @@ Start here for the new tool:
 - [`docs/app-definitions-tool.md`](/C:/src/incursa/generators/docs/app-definitions-tool.md)
 - [`docs/app-definitions-tool-design.md`](/C:/src/incursa/generators/docs/app-definitions-tool-design.md)
 - [`docs/generator-v2-cli.md`](docs/generator-v2-cli.md)
+- [`docs/generator-v2-materialization.md`](docs/generator-v2-materialization.md)
 - [`docs/testing-operating-model.md`](/C:/src/incursa/generators/docs/testing-operating-model.md)
 - [`docs/nuget-releases.md`](docs/nuget-releases.md)
 - [`examples/AppDefinitions/app-definitions.json`](/C:/src/incursa/generators/examples/AppDefinitions/app-definitions.json)

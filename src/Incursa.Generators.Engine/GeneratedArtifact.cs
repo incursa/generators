@@ -2,13 +2,14 @@ namespace Incursa.Generators.Engine;
 
 public sealed record GeneratedArtifact
 {
-    public GeneratedArtifact(string relativePath, string content, string kind = "source")
+    public GeneratedArtifact(string relativePath, string content, string kind = "source", string? definitionId = null)
     {
         RelativePath = ValidateRelativePath(relativePath);
         if (content is null) throw new ArgumentNullException(nameof(content));
         if (string.IsNullOrWhiteSpace(kind)) throw new ArgumentException("An artifact kind is required.", nameof(kind));
         Content = content.Replace("\r\n", "\n").Replace('\r', '\n');
         Kind = kind;
+        DefinitionId = definitionId;
         ContentHash = Engine.ContentHash.Compute(Content);
     }
 
@@ -19,6 +20,8 @@ public sealed record GeneratedArtifact
     public string Kind { get; }
 
     public string ContentHash { get; }
+
+    public string? DefinitionId { get; }
 
     private static string ValidateRelativePath(string value)
     {

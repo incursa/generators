@@ -41,7 +41,7 @@ public sealed class DeterministicEngineTests
     }
 
     [Fact]
-    public void Roslyn_and_materialized_adapters_consume_identical_artifacts_and_check_drift()
+    public void Roslyn_and_materialized_adapters_preserve_payloads_and_check_drift()
     {
         var result = Generate(new DefinitionInput("a.json", "{\"id\":\"a\"}"));
         var directory = Path.Combine(Path.GetTempPath(), $"incursa-engine-{Guid.NewGuid():N}");
@@ -56,8 +56,10 @@ public sealed class DeterministicEngineTests
             foreach (var source in roslynSources)
             {
                 var path = Path.Combine(directory, source.Artifact.RelativePath);
-                File.ReadAllText(path).Replace("\r\n", "\n").ShouldBe(source.Artifact.Content);
-                File.ReadAllBytes(path).ShouldBe(Encoding.UTF8.GetBytes(source.Artifact.Content));
+                var materialized = File.ReadAllText(path).Replace("\r\n", "\n");
+                materialized.ShouldContain("Incursa Generator v2 materialized source");
+                materialized.ShouldContain($"Payload-SHA256: {source.Artifact.ContentHash}");
+                materialized.EndsWith(source.Artifact.Content, StringComparison.Ordinal).ShouldBeTrue();
             }
 
             File.WriteAllText(Path.Combine(directory, roslynSources[0].Artifact.RelativePath), "drift");
@@ -131,6 +133,43 @@ public sealed class DeterministicEngineTests
     }
 
     [Fact]
+    public void Portable_backend_matches_the_family_emitters_used_by_Roslyn()
+    {
+        var atomic = new DefinitionInput("value.atomic.json", """
+            {"schemaVersion":"2.0","family":"atomic","id":"Fixtures.Value","storage":"string"}
+            """);
+        var catalog = new DefinitionInput("code.catalog.json", """
+            {"schemaVersion":"2.0","family":"catalog","id":"Fixtures.Code","values":{"A":{"identity":"A"}}}
+            """);
+        var composite = new DefinitionInput("pair.composite.json", """
+            {"schemaVersion":"2.0","family":"composite","id":"Fixtures.Pair","parts":[{"name":"left","type":"string"},{"name":"right","type":"int32"}],"encoding":{"delimiter":"|","escape":"backslash"}}
+            """);
+        var combined = GeneratePortable(new CSharpPortableBackend(), atomic, catalog, composite);
+        var familyArtifacts = GeneratePortable(new CSharpAtomicValueBackend(), atomic).Artifacts
+            .Concat(GeneratePortable(new CSharpCatalogValueBackend(), catalog).Artifacts)
+            .Concat(GeneratePortable(new CSharpCompositeValueBackend(), composite).Artifacts)
+            .OrderBy(static item => item.RelativePath, StringComparer.Ordinal)
+            .ToArray();
+
+        combined.Success.ShouldBeTrue(string.Join(Environment.NewLine, combined.Diagnostics.Select(static item => item.Message)));
+        combined.Artifacts.ShouldBe(familyArtifacts);
+    }
+
+    [Fact]
+    public void Portable_backend_negotiates_capabilities_per_family()
+    {
+        var definition = new DefinitionInput("value.atomic.json", """
+            {"schemaVersion":"2.0","family":"atomic","id":"Fixtures.Value","storage":"string","capabilityProfile":{"name":"atomic.standard","version":"2.0","overrides":{"integrations.typeConverter":true}}}
+            """);
+
+        var result = GeneratePortable(new CSharpPortableBackend(), definition);
+
+        result.Success.ShouldBeFalse();
+        result.Artifacts.ShouldBeEmpty();
+        result.Diagnostics.ShouldContain(static item => item.Id == "GENV2403");
+    }
+
+    [Fact]
     public void Incremental_adapter_preserves_engine_source_locations()
     {
         var generator = new DiagnosticIncrementalGenerator();
@@ -199,6 +238,10 @@ public sealed class DeterministicEngineTests
         var engine = new DeterministicGenerationEngine<TestModel>(new TestFrontend(), new TestBackend());
         return engine.Generate(new GenerationRequest(new DefinitionBatch(inputs), ["canonical-text"]));
     }
+
+    private static GenerationResult GeneratePortable(IGenerationBackend<SemanticIrModel> backend, params DefinitionInput[] inputs) =>
+        new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), backend)
+            .Generate(new GenerationRequest(new DefinitionBatch(inputs)), TestContext.Current.CancellationToken);
 
     private static GeneratorDriverRunResult RunV2(string path, string content) => RunV2((path, content));
 

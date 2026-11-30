@@ -62,6 +62,8 @@ See [Generator v2 composite values](composite-values.md) for typed parts, canoni
 
 See [Generator v2 definition CLI](generator-v2-cli.md) for portable `validate`, `explain`, bounded legacy migration, and stable exit codes.
 
+See [Generator v2 materialized C#](generator-v2-materialization.md) for deterministic source export, selective scope, committed output, and CI drift checking.
+
 See [Generated value semantics](value-semantics.md) for the legacy closed-catalog and open-value profiles, invalid/default behavior, conversion rules, and persistence identities shared by the current C# generators.
 
 ## Quick Start (Package)

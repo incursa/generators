@@ -47,7 +47,10 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
 
         var result = PortableDefinitionSet.CreateValidated(parsed, diagnostics);
         if (result is null) return null;
-        return new SemanticDocument<PortableDefinitionSet>(result, CurrentSchemaVersion, result.CanonicalRepresentation);
+        return new SemanticDocument<PortableDefinitionSet>(result, CurrentSchemaVersion, result.CanonicalRepresentation)
+        {
+            SchemaVersion = CurrentSchemaVersion,
+        };
     }
 
     public static PortableDefinitionDocument? NormalizePortableDocument(
