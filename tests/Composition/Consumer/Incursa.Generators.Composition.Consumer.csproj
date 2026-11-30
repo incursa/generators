@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>15.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PreCompilationGenerator\Incursa.Generators.Composition.PreCompilationGenerator.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <!-- ProjectReference exposes only the primary analyzer path. Its runtime dependencies
+         must be explicit analyzer inputs, just as they are in the shipped package layout. -->
+    <Analyzer Include="..\PreCompilationGenerator\bin\$(Configuration)\net10.0\Incursa.Generators.Engine.dll" />
+    <Analyzer Include="..\PreCompilationGenerator\bin\$(Configuration)\net10.0\Incursa.Generators.CSharp.dll" />
+    <AdditionalFiles Include="PrecompiledCatalog.catalog.json" />
+  </ItemGroup>
+</Project>
