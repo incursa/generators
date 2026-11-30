@@ -1,3 +1,4 @@
 namespace Incursa.Generators.CapabilityMatrix.Net11;
 
-public union MatrixInput(MatrixCode, string);
+[System.Text.Json.Serialization.JsonUnion(TypeClassifier = typeof(MatrixInputJsonClassifier))]
+public union MatrixInput(MatrixCode, int);

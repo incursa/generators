@@ -102,6 +102,10 @@ jobs:
         shell: pwsh
         run: ./scripts/test-generator-capability-matrix.ps1 -Configuration ${{ env.CONFIGURATION }}
 
+      - name: Verify native union interoperability
+        shell: pwsh
+        run: ./scripts/test-native-union-interoperability.ps1 -Configuration ${{ env.CONFIGURATION }}
+
   observational:
     name: Observational Lane
     needs: smoke
