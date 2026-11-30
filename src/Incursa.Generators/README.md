@@ -2,6 +2,8 @@
 
 `Incursa.Generators` is a Roslyn source generator package for creating strongly typed domain models from supported JSON definition files. XML application definitions use the separate deterministic CLI workflow.
 
+For new portable definitions, start with the [Generator v2 consumer guide](https://github.com/incursa/generators/blob/main/docs/guides/generator-v2-consumer-guide.md). It covers type-family selection, both backends, build-time versus materialized delivery, capability negotiation, and the boundary between generic generation and external reference data.
+
 It is designed for teams that want consistency, type safety, and low-boilerplate patterns for identifiers, enums, and DTO-style models.
 
 ## What It Generates

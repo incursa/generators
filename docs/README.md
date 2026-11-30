@@ -1,14 +1,20 @@
 # Incursa.Generators Documentation
 
-This repository contains a Roslyn source generator package (`src/Incursa.Generators`) that reads definition files from `AdditionalFiles` and emits C# `.g.cs` files at build time.
+Generator v2 is a language-neutral definition compiler with C# and TypeScript/JavaScript backends. The Roslyn package is one delivery adapter; deterministic materialization is another.
+
+## Start Here
+
+Use the [Generator v2 consumer guide](guides/generator-v2-consumer-guide.md) to choose a type family, author a portable definition, select a backend, and decide between build-time and materialized output. Its catalog, atomic, and composite examples are exercised by CI through both reference backends.
+
+The portable JSON definition is canonical. C# partial declarations are an extension convenience, not the language-neutral interchange format. Canonical serialized identities are persistent; internal indexes and generated layouts are not.
 
 ## Testing And Quality Lanes
 
 The repository now uses explicit quality lanes instead of a single undifferentiated test pass.
 
-- Operating model: [`testing-operating-model.md`](/C:/src/incursa/generators/docs/testing-operating-model.md)
-- Known-issue policy: [`testing-known-issues.md`](/C:/src/incursa/generators/docs/testing-known-issues.md)
-- Quality contract: [`test-gate.contract.yaml`](/C:/src/incursa/generators/docs/test-gate.contract.yaml)
+- Operating model: [`testing-operating-model.md`](testing-operating-model.md)
+- Known-issue policy: [`testing-known-issues.md`](testing-known-issues.md)
+- Quality contract: [`test-gate.contract.yaml`](test-gate.contract.yaml)
 
 ## Repository Scope
 
