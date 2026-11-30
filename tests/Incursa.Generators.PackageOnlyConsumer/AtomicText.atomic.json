@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Incursa.Generators.PackageOnlyConsumer.AtomicText",
+  "storage": "string",
+  "defaultBehavior": "invalid",
+  "normalization": ["trim", "upperInvariant"],
+  "validation": { "minLength": 2, "maxLength": 12, "pattern": "^[A-Z]+$" }
+}

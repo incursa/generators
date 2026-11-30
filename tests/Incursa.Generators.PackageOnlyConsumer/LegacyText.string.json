@@ -1,0 +1,5 @@
+{
+  "name": "LegacyText",
+  "namespace": "Incursa.Generators.PackageOnlyConsumer",
+  "regex": "[A-Z]+"
+}

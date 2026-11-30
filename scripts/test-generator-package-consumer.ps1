@@ -41,18 +41,31 @@ try {
         throw 'The generator package still declares CommunityToolkit.Diagnostics or FluentValidation.'
     }
 
-    $engineEntry = $packageArchive.Entries |
-        Where-Object { $_.FullName.Equals('analyzers/dotnet/cs/Incursa.Generators.Engine.dll', [System.StringComparison]::OrdinalIgnoreCase) } |
-        Select-Object -First 1
-    if ($null -eq $engineEntry -or $engineEntry.Length -eq 0) {
-        throw 'The generator package does not contain the backend-neutral engine analyzer dependency.'
+    $requiredAnalyzerEntries = @(
+        'analyzers/dotnet/cs/Incursa.Generators.dll',
+        'analyzers/dotnet/cs/Incursa.Generators.Engine.dll',
+        'analyzers/dotnet/cs/Incursa.Generators.CSharp.dll',
+        'analyzers/dotnet/cs/Incursa.Generators.CodeFixes.dll',
+        'analyzers/dotnet/cs/System.IO.Pipelines.dll',
+        'analyzers/dotnet/cs/System.Text.Json.dll'
+    )
+    foreach ($requiredEntry in $requiredAnalyzerEntries) {
+        $entry = $packageArchive.Entries |
+            Where-Object { $_.FullName.Equals($requiredEntry, [System.StringComparison]::OrdinalIgnoreCase) } |
+            Select-Object -First 1
+        if ($null -eq $entry -or $entry.Length -eq 0) {
+            throw "The generator package is missing required analyzer-host content: $requiredEntry"
+        }
     }
 
-    $codeFixEntry = $packageArchive.Entries |
-        Where-Object { $_.FullName.Equals('analyzers/dotnet/cs/Incursa.Generators.CodeFixes.dll', [System.StringComparison]::OrdinalIgnoreCase) } |
-        Select-Object -First 1
-    if ($null -eq $codeFixEntry -or $codeFixEntry.Length -eq 0) {
-        throw 'The generator package does not contain the Generator v2 IDE code-fix provider.'
+    $runtimeEntries = @($packageArchive.Entries | Where-Object {
+        $_.FullName.StartsWith('lib/', [System.StringComparison]::OrdinalIgnoreCase) -or
+        $_.FullName.StartsWith('ref/', [System.StringComparison]::OrdinalIgnoreCase) -or
+        $_.FullName.StartsWith('runtime/', [System.StringComparison]::OrdinalIgnoreCase) -or
+        $_.FullName.StartsWith('runtimes/', [System.StringComparison]::OrdinalIgnoreCase)
+    })
+    if ($runtimeEntries.Count -ne 0) {
+        throw "The analyzer-only generator package unexpectedly contains runtime assets: $(($runtimeEntries.FullName | Sort-Object) -join ', ')"
     }
 
     $propsEntry = $packageArchive.Entries |
@@ -70,7 +83,13 @@ try {
         $propsReader.Dispose()
     }
 
-    foreach ($suffix in @('*.catalog.json', '*.atomic.json', '*.composite.json')) {
+    $discoveredDefinitionSuffixes = @(
+        '*.enum.json', '*.string_enum.json', '*.number_enum.json',
+        '*.guid.json', '*.string.json', '*.fast.json', '*.fastid.json',
+        '*.multi.json', '*.dto.json', '*.entity.json',
+        '*.catalog.json', '*.atomic.json', '*.composite.json'
+    )
+    foreach ($suffix in $discoveredDefinitionSuffixes) {
         if (-not $props.Contains($suffix, [System.StringComparison]::Ordinal)) {
             throw "The generator package does not discover Generator v2 '$suffix' inputs."
         }
@@ -98,13 +117,9 @@ if (Test-Path -LiteralPath $workingDirectory) {
 }
 
 New-Item -ItemType Directory -Path $workingDirectory | Out-Null
-Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'Incursa.Generators.PackageOnlyConsumer.csproj') -Destination $workingDirectory
-Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'PackageCurrency.enum.json') -Destination $workingDirectory
-Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'AtomicOrderId.atomic.json') -Destination $workingDirectory
-Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'PortableCatalog.catalog.json') -Destination $workingDirectory
-Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'PortableComposite.composite.json') -Destination $workingDirectory
-Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'Program.cs') -Destination $workingDirectory
-Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'AnalyzerProbe.cs') -Destination $workingDirectory
+Get-ChildItem -LiteralPath $sourceProjectDirectory -File |
+    Where-Object { $_.Extension -in @('.cs', '.json', '.csproj') } |
+    Copy-Item -Destination $workingDirectory
 $projectPath = Join-Path $workingDirectory 'Incursa.Generators.PackageOnlyConsumer.csproj'
 $localPackageCache = Join-Path $workingDirectory '.packages'
 
@@ -127,12 +142,20 @@ if (-not $invalidOptionOutput.Contains('BG007', [System.StringComparison]::Ordin
     throw "Package-only consumer did not report BG007 for an invalid generator option.`n$invalidOptionOutput"
 }
 
+$analyzerBuildOutput = dotnet build $projectPath --configuration Release --no-restore `
+    -p:GeneratorPackageVersion=$PackageVersion `
+    -p:EnableAnalyzerProbe=true `
+    -p:TreatWarningsAsErrors=false 2>&1 | Out-String
+if ($LASTEXITCODE -ne 0) {
+    throw "Package-only analyzer-probe build failed with exit code $LASTEXITCODE.`n$analyzerBuildOutput"
+}
+if (-not $analyzerBuildOutput.Contains('IGV1001', [System.StringComparison]::Ordinal)) {
+    throw "Package-only consumer did not run the Generator v2 usage analyzer.`n$analyzerBuildOutput"
+}
+
 $consumerBuildOutput = dotnet build $projectPath --configuration Release --no-restore -p:GeneratorPackageVersion=$PackageVersion 2>&1 | Out-String
 if ($LASTEXITCODE -ne 0) {
-    throw "Package-only consumer build failed with exit code $LASTEXITCODE.`n$consumerBuildOutput"
-}
-if (-not $consumerBuildOutput.Contains('IGV1001', [System.StringComparison]::Ordinal)) {
-    throw "Package-only consumer did not run the Generator v2 usage analyzer.`n$consumerBuildOutput"
+    throw "Warning-as-error package-only consumer build failed with exit code $LASTEXITCODE.`n$consumerBuildOutput"
 }
 
 dotnet run --project $projectPath --configuration Release --no-build --no-restore -p:GeneratorPackageVersion=$PackageVersion
@@ -141,10 +164,11 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $generatedRoot = Join-Path $workingDirectory 'obj'
-$toolkitReferences = Get-ChildItem -Path $generatedRoot -Recurse -Filter '*.g.cs' |
-    Select-String -SimpleMatch 'CommunityToolkit.Diagnostics'
-if ($toolkitReferences) {
-    throw 'Generated package-consumer source referenced CommunityToolkit.Diagnostics.'
+$forbiddenGeneratedReferences = @('CommunityToolkit.Diagnostics', 'FluentValidation', 'Microsoft.EntityFrameworkCore', 'Incursa.FastId')
+foreach ($forbiddenReference in $forbiddenGeneratedReferences) {
+    if (Get-ChildItem -Path $generatedRoot -Recurse -Filter '*.g.cs' | Select-String -SimpleMatch $forbiddenReference) {
+        throw "BCL-core generated package-consumer source referenced optional runtime '$forbiddenReference'."
+    }
 }
 
 $consumerOutputDirectory = Join-Path $workingDirectory 'bin/Release/net10.0'

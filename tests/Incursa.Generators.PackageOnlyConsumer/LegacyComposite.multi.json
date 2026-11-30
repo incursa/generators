@@ -1,0 +1,9 @@
+{
+  "name": "LegacyComposite",
+  "namespace": "Incursa.Generators.PackageOnlyConsumer",
+  "separator": "-",
+  "parts": [
+    { "name": "Region", "type": "string" },
+    { "name": "Number", "type": "int" }
+  ]
+}

@@ -70,6 +70,8 @@ See [Generator v2 cross-backend conformance](generator-v2-cross-backend-conforma
 
 See [Generator composition, trimming, and Native AOT](architecture/generator-composition-and-aot.md) for standard and experimental phase visibility, materialized-source escape hatches, and warning-as-error deployment qualification.
 
+See [Package-only qualification](architecture/package-only-qualification.md) for local-feed core-family coverage, source/materialized API equivalence, optional integration closure, and package-content assertions.
+
 See [Generator v2 analyzers and code fixes](guides/analyzers-and-code-fixes.md) for consumer misuse diagnostics, safe automated repairs, severity configuration, and suppression guidance.
 
 See [ReferenceData-readiness fixtures](reference-data-readiness-fixtures.md) for the synthetic cross-delivery proving slice and its explicit numeric-transform capability boundary.
