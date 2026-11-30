@@ -30,5 +30,10 @@ if ($LASTEXITCODE -ne 0) { throw "Installed tool write failed with exit code $LA
 if ($LASTEXITCODE -ne 0) { throw "Installed tool check failed with exit code $LASTEXITCODE." }
 
 $sources = @(Get-ChildItem -LiteralPath $outputPath -Filter '*.g.cs' -Recurse -File)
-if ($sources.Count -ne 3) { throw "Installed tool emitted $($sources.Count) sources; expected 3." }
+$definitionSuffixes = @('.catalog.json', '.atomic.json', '.composite.json')
+$expectedSources = @(Get-ChildItem -LiteralPath $inputPath -File | Where-Object {
+    $name = $_.Name
+    $definitionSuffixes | Where-Object { $name.EndsWith($_, [System.StringComparison]::OrdinalIgnoreCase) }
+}).Count
+if ($sources.Count -ne $expectedSources) { throw "Installed tool emitted $($sources.Count) sources; expected $expectedSources from the checked-in definition set." }
 Write-Host "Portable tool package consumer passed offline local install, write, and check with $($sources.Count) generated sources."
