@@ -32,6 +32,7 @@ public sealed class PortableJsonDefinitionFrontendTests
         var identity = document.Locations.Find("/values/A/identity");
         identity.Line.ShouldBe(7);
         identity.Column.ShouldBe(7);
+        json.Substring(identity.SpanStart!.Value, identity.SpanLength!.Value).ShouldBe("\"identity\"");
         document.Locations.Find("/values/A/missing").Line.ShouldBe(6);
     }
 
@@ -58,7 +59,7 @@ public sealed class PortableJsonDefinitionFrontendTests
     [Fact]
     public void Duplicate_keys_fail_with_a_precise_source_location()
     {
-        var result = Parse("duplicate.catalog.json", """
+        var json = """
             {
               "schemaVersion": "2.0",
               "family": "catalog",
@@ -66,7 +67,8 @@ public sealed class PortableJsonDefinitionFrontendTests
               "id": "Example.Two",
               "values": { "A": { "identity": "A" } }
             }
-            """);
+            """;
+        var result = Parse("duplicate.catalog.json", json);
 
         result.Document.ShouldBeNull();
         var diagnostic = result.Diagnostics.Single();
@@ -75,6 +77,7 @@ public sealed class PortableJsonDefinitionFrontendTests
         diagnostic.Location.Line.ShouldBe(5);
         diagnostic.Location.Column.ShouldNotBeNull();
         diagnostic.Location.Column.Value.ShouldBeGreaterThan(1);
+        json.Substring(diagnostic.Location.SpanStart!.Value, diagnostic.Location.SpanLength!.Value).ShouldBe("\"id\"");
     }
 
     [Fact]

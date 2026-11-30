@@ -61,27 +61,27 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
         var errorCount = diagnostics.Count(static item => item.Severity == GenerationDiagnosticSeverity.Error);
         if (root.ValueKind != JsonValueKind.Object)
         {
-            diagnostics.Add(Error("GENV2103", "A Generator v2 definition must be a JSON object.", source.Path));
+            diagnostics.Add(new GenerationDiagnostic("GENV2103", GenerationDiagnosticSeverity.Error, "A Generator v2 definition must be a JSON object.", Resolve(locations, source, string.Empty)));
             return null;
         }
 
-        var schemaVersion = GetRequiredString(root, "schemaVersion", "GENV2104", source, diagnostics);
+        var schemaVersion = GetRequiredString(root, "schemaVersion", "GENV2104", source, locations, diagnostics);
         if (schemaVersion is not null && !string.Equals(schemaVersion, CurrentSchemaVersion, StringComparison.Ordinal))
         {
-            diagnostics.Add(new GenerationDiagnostic("GENV2104", GenerationDiagnosticSeverity.Error, $"Unsupported schemaVersion '{schemaVersion}'. Expected '{CurrentSchemaVersion}'.", source with { Pointer = "/schemaVersion" }));
+            diagnostics.Add(new GenerationDiagnostic("GENV2104", GenerationDiagnosticSeverity.Error, $"Unsupported schemaVersion '{schemaVersion}'. Expected '{CurrentSchemaVersion}'.", Resolve(locations, source, "/schemaVersion")));
         }
 
-        var familyText = GetRequiredString(root, "family", "GENV2105", source, diagnostics);
-        var family = ParseFamily(familyText, source, diagnostics);
-        var id = GetRequiredString(root, "id", "GENV2106", source, diagnostics);
+        var familyText = GetRequiredString(root, "family", "GENV2105", source, locations, diagnostics);
+        var family = ParseFamily(familyText, source, locations, diagnostics);
+        var id = GetRequiredString(root, "id", "GENV2106", source, locations, diagnostics);
         if (id is not null && !IsPortableIdentifier(id))
         {
-            diagnostics.Add(new GenerationDiagnostic("GENV2106", GenerationDiagnosticSeverity.Error, $"Definition ID '{id}' is not a portable identifier.", source with { Pointer = "/id" }));
+            diagnostics.Add(new GenerationDiagnostic("GENV2106", GenerationDiagnosticSeverity.Error, $"Definition ID '{id}' is not a portable identifier.", Resolve(locations, source, "/id")));
         }
 
-        FindForbiddenKeys(root, source, string.Empty, diagnostics);
+        FindForbiddenKeys(root, source, locations, string.Empty, diagnostics);
         if (schemaVersion is null || family is null || id is null || diagnostics.Count(static item => item.Severity == GenerationDiagnosticSeverity.Error) != errorCount) return null;
-        var capabilities = CapabilityProfileResolver.Resolve(root, family.Value, source, diagnostics);
+        var capabilities = CapabilityProfileResolver.Resolve(root, family.Value, source, diagnostics, locations);
         if (capabilities is null) return null;
         return PortableDefinitionDocument.Create(id, family.Value, schemaVersion, Canonicalize(root), capabilities, frontend, source, locations);
     }
@@ -98,12 +98,12 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
         }
         catch (JsonException exception)
         {
-            var (line, column) = GetExceptionLocation(bytes, exception);
+            var (line, column, offset) = GetExceptionLocation(bytes, exception);
             diagnostics.Add(new GenerationDiagnostic(
                 "GENV2102",
                 GenerationDiagnosticSeverity.Error,
                 $"Malformed JSON: {exception.Message}",
-                new SourceLocation(input.LogicalPath, Line: line, Column: column)));
+                new SourceLocation(input.LogicalPath, Line: line, Column: column, SpanStart: offset, SpanLength: offset < input.Content.Length ? 1 : 0)));
             return null;
         }
     }
@@ -122,7 +122,7 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
             "GENV2111",
             GenerationDiagnosticSeverity.Error,
             $"Definition family '{document.Family.ToString().ToLowerInvariant()}' requires the '{suffix}' file suffix.",
-            document.Source with { Pointer = "/family" }));
+            document.Locations.Find("/family")));
         return false;
     }
 
@@ -138,8 +138,16 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
                 else if (reader.TokenType == JsonTokenType.EndObject) scopes.Pop();
                 else if (reader.TokenType == JsonTokenType.PropertyName && !scopes.Peek().Add(reader.GetString()!))
                 {
-                    var (line, column) = GetLineAndColumn(utf8, checked((int)reader.TokenStartIndex));
-                    diagnostics.Add(new GenerationDiagnostic("GENV2107", GenerationDiagnosticSeverity.Error, $"Duplicate JSON property '{reader.GetString()}'.", new SourceLocation(path, Line: line, Column: column)));
+                    var byteOffset = checked((int)reader.TokenStartIndex);
+                    var (line, column) = GetLineAndColumn(utf8, byteOffset);
+                    var byteEnd = checked((int)reader.BytesConsumed);
+                    while (byteEnd > byteOffset && (utf8[byteEnd - 1] == (byte)':' || char.IsWhiteSpace((char)utf8[byteEnd - 1]))) byteEnd--;
+                    diagnostics.Add(new GenerationDiagnostic("GENV2107", GenerationDiagnosticSeverity.Error, $"Duplicate JSON property '{reader.GetString()}'.", new SourceLocation(
+                        path,
+                        Line: line,
+                        Column: column,
+                        SpanStart: Encoding.UTF8.GetCharCount(utf8, 0, byteOffset),
+                        SpanLength: Encoding.UTF8.GetCharCount(utf8, byteOffset, byteEnd - byteOffset))));
                     return false;
                 }
             }
@@ -152,28 +160,28 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
         }
     }
 
-    private static string? GetRequiredString(JsonElement root, string name, string diagnosticId, SourceLocation source, ICollection<GenerationDiagnostic> diagnostics)
+    private static string? GetRequiredString(JsonElement root, string name, string diagnosticId, SourceLocation source, SourceMap? locations, ICollection<GenerationDiagnostic> diagnostics)
     {
         if (!root.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
         {
-            diagnostics.Add(new GenerationDiagnostic(diagnosticId, GenerationDiagnosticSeverity.Error, $"Required property '{name}' must be a non-empty string.", source with { Pointer = $"/{name}" }));
+            diagnostics.Add(new GenerationDiagnostic(diagnosticId, GenerationDiagnosticSeverity.Error, $"Required property '{name}' must be a non-empty string.", Resolve(locations, source, $"/{name}")));
             return null;
         }
 
         return value.GetString();
     }
 
-    private static PortableDefinitionFamily? ParseFamily(string? value, SourceLocation source, ICollection<GenerationDiagnostic> diagnostics)
+    private static PortableDefinitionFamily? ParseFamily(string? value, SourceLocation source, SourceMap? locations, ICollection<GenerationDiagnostic> diagnostics)
     {
         if (value is null) return null;
         if (string.Equals(value, "catalog", StringComparison.Ordinal)) return PortableDefinitionFamily.Catalog;
         if (string.Equals(value, "atomic", StringComparison.Ordinal)) return PortableDefinitionFamily.Atomic;
         if (string.Equals(value, "composite", StringComparison.Ordinal)) return PortableDefinitionFamily.Composite;
-        diagnostics.Add(new GenerationDiagnostic("GENV2105", GenerationDiagnosticSeverity.Error, $"Unsupported definition family '{value}'.", source with { Pointer = "/family" }));
+        diagnostics.Add(new GenerationDiagnostic("GENV2105", GenerationDiagnosticSeverity.Error, $"Unsupported definition family '{value}'.", Resolve(locations, source, "/family")));
         return null;
     }
 
-    private static void FindForbiddenKeys(JsonElement element, SourceLocation source, string pointer, ICollection<GenerationDiagnostic> diagnostics)
+    private static void FindForbiddenKeys(JsonElement element, SourceLocation source, SourceMap? locations, string pointer, ICollection<GenerationDiagnostic> diagnostics)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
@@ -182,16 +190,16 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
                 var childPointer = $"{pointer}/{EscapePointer(property.Name)}";
                 if (ForbiddenTargetKeys.Contains(property.Name))
                 {
-                    diagnostics.Add(new GenerationDiagnostic("GENV2109", GenerationDiagnosticSeverity.Error, $"Target-language property '{property.Name}' is not allowed in a portable definition.", source with { Pointer = childPointer }));
+                    diagnostics.Add(new GenerationDiagnostic("GENV2109", GenerationDiagnosticSeverity.Error, $"Target-language property '{property.Name}' is not allowed in a portable definition.", Resolve(locations, source, childPointer)));
                 }
 
-                FindForbiddenKeys(property.Value, source, childPointer, diagnostics);
+                FindForbiddenKeys(property.Value, source, locations, childPointer, diagnostics);
             }
         }
         else if (element.ValueKind == JsonValueKind.Array)
         {
             var index = 0;
-            foreach (var item in element.EnumerateArray()) FindForbiddenKeys(item, source, $"{pointer}/{index++}", diagnostics);
+            foreach (var item in element.EnumerateArray()) FindForbiddenKeys(item, source, locations, $"{pointer}/{index++}", diagnostics);
         }
     }
 
@@ -267,7 +275,7 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
         return (line, Encoding.UTF8.GetCharCount(bytes, lineStart, offset - lineStart) + 1);
     }
 
-    private static (int Line, int Column) GetExceptionLocation(byte[] bytes, JsonException exception)
+    private static (int Line, int Column, int Offset) GetExceptionLocation(byte[] bytes, JsonException exception)
     {
         var targetLine = checked((int)(exception.LineNumber ?? 0));
         var lineStart = 0;
@@ -281,8 +289,12 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
         }
 
         var offset = Math.Min(bytes.Length, lineStart + checked((int)(exception.BytePositionInLine ?? 0)));
-        return GetLineAndColumn(bytes, offset);
+        var (line, column) = GetLineAndColumn(bytes, offset);
+        return (line, column, Encoding.UTF8.GetCharCount(bytes, 0, offset));
     }
+
+    private static SourceLocation Resolve(SourceMap? locations, SourceLocation source, string pointer) =>
+        locations?.Find(pointer) ?? source with { Pointer = pointer };
 
     private static GenerationDiagnostic Error(string id, string message, string path) =>
         new(id, GenerationDiagnosticSeverity.Error, message, new SourceLocation(path));

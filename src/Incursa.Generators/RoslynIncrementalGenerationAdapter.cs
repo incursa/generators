@@ -37,21 +37,22 @@ public sealed class RoslynIncrementalGenerationAdapter<T> : IIncrementalGenerato
         var inputs = context.AdditionalTextsProvider
             .Where(IsCandidate)
             .Combine(projectDirectory)
-            .Select(static (pair, cancellationToken) => new DefinitionInput(
+            .Select(static (pair, cancellationToken) => new RoslynDefinitionInput(
                 CreateLogicalPath(pair.Left.Path, pair.Right),
-                pair.Left.GetText(cancellationToken)?.ToString() ?? string.Empty))
+                pair.Left.Path,
+                pair.Left.GetText(cancellationToken) ?? SourceText.From(string.Empty)))
             .Collect()
-            .Select(static (definitions, _) => new DefinitionBatch(definitions))
-            .WithComparer(EqualityComparer<DefinitionBatch>.Default);
+            .Select(static (definitions, _) => new RoslynDefinitionBatch(definitions))
+            .WithComparer(EqualityComparer<RoslynDefinitionBatch>.Default);
 
         context.RegisterSourceOutput(inputs, (productionContext, definitions) =>
         {
             var result = engine.Generate(
-                new GenerationRequest(definitions, requiredCapabilities),
+                new GenerationRequest(definitions.Definitions, requiredCapabilities),
                 productionContext.CancellationToken);
             foreach (var diagnostic in result.Diagnostics)
             {
-                productionContext.ReportDiagnostic(ToRoslynDiagnostic(diagnostic));
+                productionContext.ReportDiagnostic(ToRoslynDiagnostic(diagnostic, definitions));
             }
 
             if (result.Success) RoslynArtifactDelivery.AddSources(productionContext, result);
@@ -72,7 +73,7 @@ public sealed class RoslynIncrementalGenerationAdapter<T> : IIncrementalGenerato
             : path.Replace('\\', '/');
     }
 
-    private static Diagnostic ToRoslynDiagnostic(GenerationDiagnostic diagnostic)
+    private static Diagnostic ToRoslynDiagnostic(GenerationDiagnostic diagnostic, RoslynDefinitionBatch definitions)
     {
         var severity = diagnostic.Severity switch
         {
@@ -87,8 +88,8 @@ public sealed class RoslynIncrementalGenerationAdapter<T> : IIncrementalGenerato
             "Incursa.Generators.V2",
             severity,
             isEnabledByDefault: true);
-        var location = ToRoslynLocation(diagnostic.Location);
-        var relatedLocations = diagnostic.RelatedLocations?.Select(ToRoslynLocation).Where(static item => item != Location.None);
+        var location = ToRoslynLocation(diagnostic.Location, definitions);
+        var relatedLocations = diagnostic.RelatedLocations?.Select(item => ToRoslynLocation(item, definitions)).Where(static item => item != Location.None);
         return Diagnostic.Create(
             descriptor,
             location,
@@ -97,12 +98,74 @@ public sealed class RoslynIncrementalGenerationAdapter<T> : IIncrementalGenerato
             messageArgs: new object?[] { diagnostic.Message });
     }
 
-    private static Location ToRoslynLocation(SourceLocation? location)
+    private static Location ToRoslynLocation(SourceLocation? location, RoslynDefinitionBatch definitions)
     {
         if (location is null || string.IsNullOrWhiteSpace(location.Path)) return Location.None;
+        if (definitions.TryGet(location.Path, out var document))
+        {
+            var start = location.SpanStart ?? GetPosition(document.Text, location.Line, location.Column);
+            start = Math.Max(0, Math.Min(start, document.Text.Length));
+            var length = Math.Max(0, Math.Min(location.SpanLength ?? (start < document.Text.Length ? 1 : 0), document.Text.Length - start));
+            var span = new TextSpan(start, length);
+            return Location.Create(document.PhysicalPath, span, document.Text.Lines.GetLinePositionSpan(span));
+        }
+
         var line = Math.Max(0, (location.Line ?? 1) - 1);
         var column = Math.Max(0, (location.Column ?? 1) - 1);
         var position = new LinePosition(line, column);
         return Location.Create(location.Path, new TextSpan(0, 0), new LinePositionSpan(position, position));
+    }
+
+    private static int GetPosition(SourceText text, int? line, int? column)
+    {
+        var lineIndex = Math.Max(0, (line ?? 1) - 1);
+        if (lineIndex >= text.Lines.Count) return text.Length;
+        var sourceLine = text.Lines[lineIndex];
+        return Math.Min(sourceLine.End, sourceLine.Start + Math.Max(0, (column ?? 1) - 1));
+    }
+
+    private sealed class RoslynDefinitionInput
+    {
+        public RoslynDefinitionInput(string logicalPath, string physicalPath, SourceText text)
+        {
+            LogicalPath = logicalPath;
+            PhysicalPath = physicalPath;
+            Text = text;
+        }
+
+        public string LogicalPath { get; }
+
+        public string PhysicalPath { get; }
+
+        public SourceText Text { get; }
+    }
+
+    private sealed class RoslynDefinitionBatch : IEquatable<RoslynDefinitionBatch>
+    {
+        private readonly RoslynDefinitionInput[] inputs;
+
+        public RoslynDefinitionBatch(IEnumerable<RoslynDefinitionInput> inputs)
+        {
+            this.inputs = inputs.OrderBy(static item => item.LogicalPath, StringComparer.Ordinal).ToArray();
+            Definitions = new DefinitionBatch(this.inputs.Select(static item => new DefinitionInput(item.LogicalPath, item.Text.ToString())));
+        }
+
+        public DefinitionBatch Definitions { get; }
+
+        public bool TryGet(string logicalPath, out RoslynDefinitionInput input)
+        {
+            input = inputs.FirstOrDefault(item => string.Equals(item.LogicalPath, logicalPath, StringComparison.Ordinal))!;
+            return input is not null;
+        }
+
+        public bool Equals(RoslynDefinitionBatch? other) => other is not null
+            && inputs.Length == other.inputs.Length
+            && inputs.Zip(other.inputs, static (left, right) => string.Equals(left.LogicalPath, right.LogicalPath, StringComparison.Ordinal)
+                && string.Equals(left.PhysicalPath, right.PhysicalPath, StringComparison.Ordinal)
+                && left.Text.ContentEquals(right.Text)).All(static equal => equal);
+
+        public override bool Equals(object? obj) => Equals(obj as RoslynDefinitionBatch);
+
+        public override int GetHashCode() => Definitions.GetHashCode();
     }
 }

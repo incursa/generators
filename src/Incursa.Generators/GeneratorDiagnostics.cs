@@ -92,7 +92,7 @@ internal static class GeneratorDiagnostics
             }
         }
 
-        context.ReportDiagnostic(Diagnostic.Create(ErrorDescriptor, Location.None, messageBuilder.ToString()));
+        context.ReportDiagnostic(Diagnostic.Create(ErrorDescriptor, CreateFileLocation(filePath), messageBuilder.ToString()));
     }
 
     public static void ReportSkipped(SourceProductionContext context, string message, string? filePath = null)
@@ -101,12 +101,12 @@ internal static class GeneratorDiagnostics
             ? message
             : $"{message} (File: {filePath})";
 
-        context.ReportDiagnostic(Diagnostic.Create(SkippedDescriptor, Location.None, fullMessage));
+        context.ReportDiagnostic(Diagnostic.Create(SkippedDescriptor, CreateFileLocation(filePath), fullMessage));
     }
 
-    public static void ReportDuplicateHintName(SourceProductionContext context, string hintName)
+    public static void ReportDuplicateHintName(SourceProductionContext context, string hintName, string? filePath = null)
     {
-        context.ReportDiagnostic(Diagnostic.Create(DuplicateHintNameDescriptor, Location.None, hintName));
+        context.ReportDiagnostic(Diagnostic.Create(DuplicateHintNameDescriptor, CreateFileLocation(filePath), hintName));
     }
 
     public static void ReportValidationError(SourceProductionContext context, string itemName, string errorMessage, string? filePath = null)
@@ -115,7 +115,7 @@ internal static class GeneratorDiagnostics
             ? $"{errorMessage}"
             : $"{errorMessage} (File: {filePath})";
 
-        context.ReportDiagnostic(Diagnostic.Create(ValidationErrorDescriptor, Location.None, itemName, fullMessage));
+        context.ReportDiagnostic(Diagnostic.Create(ValidationErrorDescriptor, CreateFileLocation(filePath), itemName, fullMessage));
     }
 
     public static void ReportValidationWarning(SourceProductionContext context, string itemName, string warningMessage, string? filePath = null)
@@ -124,11 +124,15 @@ internal static class GeneratorDiagnostics
             ? $"{warningMessage}"
             : $"{warningMessage} (File: {filePath})";
 
-        context.ReportDiagnostic(Diagnostic.Create(ValidationWarningDescriptor, Location.None, itemName, fullMessage));
+        context.ReportDiagnostic(Diagnostic.Create(ValidationWarningDescriptor, CreateFileLocation(filePath), itemName, fullMessage));
     }
 
     public static void ReportMissingRequiredProperty(SourceProductionContext context, string propertyName, string filePath)
     {
-        context.ReportDiagnostic(Diagnostic.Create(MissingRequiredPropertyDescriptor, Location.None, propertyName, filePath));
+        context.ReportDiagnostic(Diagnostic.Create(MissingRequiredPropertyDescriptor, CreateFileLocation(filePath), propertyName, filePath));
     }
+
+    private static Location CreateFileLocation(string? filePath) => string.IsNullOrWhiteSpace(filePath)
+        ? Location.None
+        : Location.Create(filePath!, default, default);
 }

@@ -29,8 +29,8 @@ public sealed class PortableDefinitionSet : IEquatable<PortableDefinitionSet>
                 "GENV2108",
                 GenerationDiagnosticSeverity.Error,
                 $"Definition ID '{group.Key}' is declared by multiple authoring inputs. A definition must have exactly one authoritative frontend.",
-                ordered[0].Source,
-                ordered.Skip(1).Select(static item => item.Source).ToArray()));
+                ordered[0].Locations.Find("/id"),
+                ordered.Skip(1).Select(static item => item.Locations.Find("/id")).ToArray()));
         }
 
         return diagnostics.Any(static item => item.Severity == GenerationDiagnosticSeverity.Error)

@@ -23,7 +23,7 @@ internal static class JsonSourceMapBuilder
                 var frame = frames.Peek();
                 var pointer = $"{frame.Pointer}/{EscapePointer(reader.GetString()!)}";
                 frame.PendingProperty = pointer;
-                locations.Add(Location(path, pointer, utf8, reader.TokenStartIndex));
+                locations.Add(Location(path, pointer, utf8, reader.TokenStartIndex, PropertyEnd(utf8, reader.BytesConsumed)));
                 continue;
             }
 
@@ -36,7 +36,7 @@ internal static class JsonSourceMapBuilder
             var valuePointer = GetValuePointer(frames, ref rootConsumed);
             if (!locations.Any(item => string.Equals(item.Pointer, valuePointer, StringComparison.Ordinal)))
             {
-                locations.Add(Location(path, valuePointer, utf8, reader.TokenStartIndex));
+                locations.Add(Location(path, valuePointer, utf8, reader.TokenStartIndex, reader.BytesConsumed));
             }
 
             if (reader.TokenType is JsonTokenType.StartArray or JsonTokenType.StartObject)
@@ -63,9 +63,10 @@ internal static class JsonSourceMapBuilder
         return pointer;
     }
 
-    private static SourceLocation Location(string path, string pointer, byte[] bytes, long tokenStart)
+    private static SourceLocation Location(string path, string pointer, byte[] bytes, long tokenStart, long bytesConsumed)
     {
         var offset = checked((int)tokenStart);
+        var byteLength = checked((int)(bytesConsumed - tokenStart));
         var line = 1;
         var lineStart = 0;
         for (var index = 0; index < offset; index++)
@@ -75,7 +76,20 @@ internal static class JsonSourceMapBuilder
             lineStart = index + 1;
         }
 
-        return new SourceLocation(path, pointer, line, Encoding.UTF8.GetCharCount(bytes, lineStart, offset - lineStart) + 1);
+        return new SourceLocation(
+            path,
+            pointer,
+            line,
+            Encoding.UTF8.GetCharCount(bytes, lineStart, offset - lineStart) + 1,
+            Encoding.UTF8.GetCharCount(bytes, 0, offset),
+            Encoding.UTF8.GetCharCount(bytes, offset, byteLength));
+    }
+
+    private static long PropertyEnd(byte[] bytes, long bytesConsumed)
+    {
+        var end = checked((int)bytesConsumed);
+        while (end > 0 && (bytes[end - 1] == (byte)':' || char.IsWhiteSpace((char)bytes[end - 1]))) end--;
+        return end;
     }
 
     private static string EscapePointer(string value) => value.Replace("~", "~0").Replace("/", "~1");

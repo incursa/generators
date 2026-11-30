@@ -66,7 +66,7 @@ public sealed class StringBackedTypeSourceGenerator : IIncrementalGenerator
                     productionContext.CancellationToken.ThrowIfCancellationRequested();
                     if (!addedHintNames.Add(fileName))
                     {
-                        GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName);
+                        GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName, file.Path);
                         continue;
                     }
                     productionContext.AddSource(CSharpEmission.HintName(file.Content ?? file.Path, fileName), source);

@@ -54,7 +54,7 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
                 var generated = Generate(file.Path, file.Content!, licenseHeader, productionContext.CancellationToken);
                 if (generated == null || !generated.Any())
                 {
-                    GeneratorDiagnostics.ReportSkipped(productionContext, $"No output generated for '{file.Path}'. Ensure required <NumberEnum> elements or JSON fields are present.");
+                    GeneratorDiagnostics.ReportSkipped(productionContext, $"No output generated for '{file.Path}'. Ensure required <NumberEnum> elements or JSON fields are present.", file.Path);
                     return;
                 }
 
@@ -64,7 +64,7 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
                     productionContext.CancellationToken.ThrowIfCancellationRequested();
                     if (!addedHintNames.Add(fileName))
                     {
-                        GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName);
+                        GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName, file.Path);
                         continue;
                     }
                     productionContext.AddSource(CSharpEmission.HintName(file.Content ?? file.Path, fileName), source);
@@ -72,7 +72,7 @@ public sealed class NumberBackedEnumTypeSourceGenerator : IIncrementalGenerator
             }
             catch (Exception ex)
             {
-                GeneratorDiagnostics.ReportError(productionContext, $"NumberBackedEnumTypeSourceGenerator failed for '{file.Path}'", ex);
+                GeneratorDiagnostics.ReportError(productionContext, $"NumberBackedEnumTypeSourceGenerator failed for '{file.Path}'", ex, file.Path);
             }
         });
     }

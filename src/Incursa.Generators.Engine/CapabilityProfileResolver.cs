@@ -44,13 +44,14 @@ public static class CapabilityProfileResolver
         JsonElement definition,
         PortableDefinitionFamily family,
         SourceLocation source,
-        ICollection<GenerationDiagnostic> diagnostics)
+        ICollection<GenerationDiagnostic> diagnostics,
+        SourceMap? locations = null)
     {
         if (diagnostics is null) throw new ArgumentNullException(nameof(diagnostics));
         var initialErrorCount = diagnostics.Count(static item => item.Severity == GenerationDiagnosticSeverity.Error);
         if (definition.TryGetProperty("profiles", out _))
         {
-            Add(diagnostics, "GENV2209", "Unversioned 'profiles' are not supported. Select one versioned 'capabilityProfile'.", source, "/profiles");
+            Add(diagnostics, "GENV2209", "Unversioned 'profiles' are not supported. Select one versioned 'capabilityProfile'.", source, "/profiles", locations);
         }
 
         var expectedName = family switch
@@ -60,16 +61,16 @@ public static class CapabilityProfileResolver
             PortableDefinitionFamily.Composite => "composite.standard",
             _ => throw new ArgumentOutOfRangeException(nameof(family)),
         };
-        if (!TryReadSelection(definition, expectedName, source, diagnostics, out var name, out var version, out var overrides)) return null;
+        if (!TryReadSelection(definition, expectedName, source, diagnostics, locations, out var name, out var version, out var overrides)) return null;
 
         if (!string.Equals(name, expectedName, StringComparison.Ordinal))
         {
-            Add(diagnostics, "GENV2202", $"Capability profile '{name}' does not apply to {family.ToString().ToLowerInvariant()} definitions. Expected '{expectedName}'.", source, "/capabilityProfile/name");
+            Add(diagnostics, "GENV2202", $"Capability profile '{name}' does not apply to {family.ToString().ToLowerInvariant()} definitions. Expected '{expectedName}'.", source, "/capabilityProfile/name", locations);
         }
 
         if (!string.Equals(version, CurrentVersion, StringComparison.Ordinal))
         {
-            Add(diagnostics, "GENV2203", $"Unsupported capability profile version '{version}'. Expected '{CurrentVersion}'.", source, "/capabilityProfile/version");
+            Add(diagnostics, "GENV2203", $"Unsupported capability profile version '{version}'. Expected '{CurrentVersion}'.", source, "/capabilityProfile/version", locations);
         }
 
         var settings = CreateDefaults(definition, family);
@@ -80,14 +81,14 @@ public static class CapabilityProfileResolver
                 var pointer = $"/capabilityProfile/overrides/{EscapePointer(property.Name)}";
                 if (!Definitions.TryGetValue(property.Name, out var setting))
                 {
-                    Add(diagnostics, "GENV2204", $"Unknown capability override '{property.Name}'.", source, pointer);
+                    Add(diagnostics, "GENV2204", $"Unknown capability override '{property.Name}'.", source, pointer, locations);
                     continue;
                 }
 
                 var value = setting.Read(property.Value);
                 if (value is null)
                 {
-                    Add(diagnostics, "GENV2205", $"Capability override '{property.Name}' has an incompatible value.", source, pointer);
+                    Add(diagnostics, "GENV2205", $"Capability override '{property.Name}' has an incompatible value.", source, pointer, locations);
                     continue;
                 }
 
@@ -95,7 +96,7 @@ public static class CapabilityProfileResolver
             }
         }
 
-        ValidateCombinations(definition, family, settings, source, diagnostics);
+        ValidateCombinations(definition, family, settings, source, diagnostics, locations);
         return diagnostics.Count(static item => item.Severity == GenerationDiagnosticSeverity.Error) != initialErrorCount
             ? null
             : new ResolvedCapabilityProfile(name, version, family, settings);
@@ -106,6 +107,7 @@ public static class CapabilityProfileResolver
         string defaultName,
         SourceLocation source,
         ICollection<GenerationDiagnostic> diagnostics,
+        SourceMap? locations,
         out string name,
         out string version,
         out JsonElement overrides)
@@ -116,14 +118,14 @@ public static class CapabilityProfileResolver
         if (!definition.TryGetProperty("capabilityProfile", out var selection)) return true;
         if (selection.ValueKind != JsonValueKind.Object)
         {
-            Add(diagnostics, "GENV2201", "'capabilityProfile' must be an object.", source, "/capabilityProfile");
+            Add(diagnostics, "GENV2201", "'capabilityProfile' must be an object.", source, "/capabilityProfile", locations);
             return false;
         }
 
-        if (!TryRequiredString(selection, "name", source, diagnostics, out name)
-            | !TryRequiredString(selection, "version", source, diagnostics, out version)) return false;
+        if (!TryRequiredString(selection, "name", source, diagnostics, locations, out name)
+            | !TryRequiredString(selection, "version", source, diagnostics, locations, out version)) return false;
         if (!selection.TryGetProperty("overrides", out overrides) || overrides.ValueKind == JsonValueKind.Object) return true;
-        Add(diagnostics, "GENV2201", "'capabilityProfile.overrides' must be an object.", source, "/capabilityProfile/overrides");
+        Add(diagnostics, "GENV2201", "'capabilityProfile.overrides' must be an object.", source, "/capabilityProfile/overrides", locations);
         return false;
     }
 
@@ -174,16 +176,17 @@ public static class CapabilityProfileResolver
         PortableDefinitionFamily family,
         IReadOnlyDictionary<string, string> settings,
         SourceLocation source,
-        ICollection<GenerationDiagnostic> diagnostics)
+        ICollection<GenerationDiagnostic> diagnostics,
+        SourceMap? locations)
     {
-        Require(settings, "factories.tryCreate", "factories.create", diagnostics, source);
-        Require(settings, "parsing.tryParse", "parsing.parse", diagnostics, source);
-        Require(settings, "formatting.span", "formatting.canonical", diagnostics, source);
-        Require(settings, "serialization.propertyNames", "serialization.scalar", diagnostics, source);
-        Require(settings, "serialization.propertyNames", "formatting.canonical", diagnostics, source);
-        Require(settings, "operators.checkedArithmetic", "operators.arithmetic", diagnostics, source);
-        Require(settings, "operators.genericMath", "operators.arithmetic", diagnostics, source);
-        Require(settings, "integrations.entityFramework", "serialization.scalar", diagnostics, source);
+        Require(settings, "factories.tryCreate", "factories.create", diagnostics, source, locations);
+        Require(settings, "parsing.tryParse", "parsing.parse", diagnostics, source, locations);
+        Require(settings, "formatting.span", "formatting.canonical", diagnostics, source, locations);
+        Require(settings, "serialization.propertyNames", "serialization.scalar", diagnostics, source, locations);
+        Require(settings, "serialization.propertyNames", "formatting.canonical", diagnostics, source, locations);
+        Require(settings, "operators.checkedArithmetic", "operators.arithmetic", diagnostics, source, locations);
+        Require(settings, "operators.genericMath", "operators.arithmetic", diagnostics, source, locations);
+        Require(settings, "integrations.entityFramework", "serialization.scalar", diagnostics, source, locations);
 
         var numericRequested = IsTrue(settings, "operators.arithmetic")
             || IsTrue(settings, "operators.checkedArithmetic")
@@ -196,13 +199,13 @@ public static class CapabilityProfileResolver
             || !string.Equals(settings["numeric.rounding"], "none", StringComparison.Ordinal);
         if (numericRequested && (family != PortableDefinitionFamily.Atomic || !HasNumericStorage(definition)))
         {
-            Add(diagnostics, "GENV2207", "Numeric, arithmetic, generic-math, rounding, and transform capabilities require an atomic definition with numeric storage.", source, "/capabilityProfile/overrides");
+            Add(diagnostics, "GENV2207", "Numeric, arithmetic, generic-math, rounding, and transform capabilities require an atomic definition with numeric storage.", source, "/capabilityProfile/overrides", locations);
         }
 
         if (family != PortableDefinitionFamily.Catalog
             && (IsTrue(settings, "metadata.authorityIdentities") || IsTrue(settings, "metadata.deprecationHistory")))
         {
-            Add(diagnostics, "GENV2208", "Authority-identity and deprecation-history capabilities apply only to catalog definitions.", source, "/capabilityProfile/overrides");
+            Add(diagnostics, "GENV2208", "Authority-identity and deprecation-history capabilities apply only to catalog definitions.", source, "/capabilityProfile/overrides", locations);
         }
     }
 
@@ -211,11 +214,12 @@ public static class CapabilityProfileResolver
         string capability,
         string prerequisite,
         ICollection<GenerationDiagnostic> diagnostics,
-        SourceLocation source)
+        SourceLocation source,
+        SourceMap? locations)
     {
         if (IsTrue(settings, capability) && !IsTrue(settings, prerequisite))
         {
-            Add(diagnostics, "GENV2206", $"Capability '{capability}' requires '{prerequisite}'.", source, $"/capabilityProfile/overrides/{EscapePointer(capability)}");
+            Add(diagnostics, "GENV2206", $"Capability '{capability}' requires '{prerequisite}'.", source, $"/capabilityProfile/overrides/{EscapePointer(capability)}", locations);
         }
     }
 
@@ -235,6 +239,7 @@ public static class CapabilityProfileResolver
         string propertyName,
         SourceLocation source,
         ICollection<GenerationDiagnostic> diagnostics,
+        SourceMap? locations,
         out string value)
     {
         if (element.TryGetProperty(propertyName, out var property)
@@ -246,7 +251,7 @@ public static class CapabilityProfileResolver
         }
 
         value = string.Empty;
-        Add(diagnostics, "GENV2201", $"'capabilityProfile.{propertyName}' must be a non-empty string.", source, $"/capabilityProfile/{propertyName}");
+        Add(diagnostics, "GENV2201", $"'capabilityProfile.{propertyName}' must be a non-empty string.", source, $"/capabilityProfile/{propertyName}", locations);
         return false;
     }
 
@@ -255,7 +260,8 @@ public static class CapabilityProfileResolver
         string id,
         string message,
         SourceLocation source,
-        string pointer) => diagnostics.Add(new GenerationDiagnostic(id, GenerationDiagnosticSeverity.Error, message, source with { Pointer = pointer }));
+        string pointer,
+        SourceMap? locations = null) => diagnostics.Add(new GenerationDiagnostic(id, GenerationDiagnosticSeverity.Error, message, locations?.Find(pointer) ?? source with { Pointer = pointer }));
 
     private static string EscapePointer(string value) => value.Replace("~", "~0").Replace("/", "~1");
 

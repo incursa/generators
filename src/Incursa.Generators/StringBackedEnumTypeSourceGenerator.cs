@@ -64,7 +64,7 @@ public sealed class StringBackedEnumTypeSourceGenerator : IIncrementalGenerator
                     productionContext.CancellationToken.ThrowIfCancellationRequested();
                     if (!addedHintNames.Add(fileName))
                     {
-                        GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName);
+                        GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName, file.Path);
                         continue;
                     }
 

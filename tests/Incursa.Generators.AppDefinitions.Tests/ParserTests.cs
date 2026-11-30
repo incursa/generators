@@ -34,4 +34,22 @@ public sealed class ParserTests
         feature.ApiModels.Select(static type => type.Name).ShouldBe(["ArchiveCustomerRequest", "ArchiveResult"]);
         feature.Operations.Select(static operation => operation.Name).ShouldBe(["InitVm", "ArchiveCustomer"]);
     }
+
+    [Fact]
+    public void Malformed_XML_reports_the_parser_line_and_column()
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.WriteFile("Broken.page.xml", "<PageFeature name=\"Broken\">\n  <Operations>\n</PageFeature>");
+        var diagnostics = new DiagnosticBag();
+
+        var model = new AppDefinitionParser().Parse(workspace.RootPath, ["*.page.xml"], diagnostics);
+
+        model.PageFeatures.ShouldBeEmpty();
+        var diagnostic = diagnostics.Items.Single();
+        diagnostic.Code.ShouldBe("APPDEF011");
+        diagnostic.Location.ShouldNotBeNull();
+        diagnostic.Location.FilePath.ShouldBe(Path.GetFullPath(path));
+        diagnostic.Location.Line.ShouldBe(3);
+        diagnostic.Location.Column.ShouldNotBeNull();
+    }
 }
