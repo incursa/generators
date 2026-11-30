@@ -75,6 +75,7 @@ public sealed class SemanticIrCompiler
         var parsing = ParseParsing(root);
         ValidateCatalogTokens(document, members, parsing, diagnostics);
         ValidateReplacements(document, members, diagnostics);
+        ValidateCatalogResolution(document, members, parsing, diagnostics);
         if (ErrorCount(diagnostics) != initialErrors) return null;
         return Create(
             document,
@@ -267,18 +268,31 @@ public sealed class SemanticIrCompiler
         foreach (var property in values.EnumerateObject())
         {
             var pointer = $"/values/{EscapePointer(property.Name)}";
+            if (property.Value.ValueKind != JsonValueKind.Object)
+            {
+                Add(diagnostics, "GENV2301", $"Catalog member '{property.Name}' must be an object.", document, pointer);
+                continue;
+            }
+            ValidateObjectProperties(document, property.Value,
+                new[] { "identity", "display", "aliases", "parseAliases", "searchAliases", "historicalIdentities", "authorityIdentities", "deprecated", "unknown", "replacedBy", "properties", "sources" },
+                pointer, "catalog member", "GENV2301", diagnostics);
             var identity = ParseCatalogIdentity(document, property.Value, pointer, storage, diagnostics);
             if (identity is null) continue;
-            var aliases = ParseAliases(document, property.Value, pointer);
-            var authorities = ParseAuthorities(property.Value).OrderBy(static item => item.Authority, StringComparer.Ordinal).ThenBy(static item => item.Scheme, StringComparer.Ordinal).ThenBy(static item => item.Value, StringComparer.Ordinal).ToArray();
+            var aliases = ParseAliases(document, property.Value, pointer, diagnostics);
+            var searchAliases = ParseAliasArray(document, property.Value, pointer, "searchAliases", diagnostics);
+            var historicalIdentities = ParseAliasArray(document, property.Value, pointer, "historicalIdentities", diagnostics);
+            var authorities = ParseAuthorities(document, property.Value, pointer, diagnostics).OrderBy(static item => item.Authority, StringComparer.Ordinal).ThenBy(static item => item.Scheme, StringComparer.Ordinal).ThenBy(static item => item.Value, StringComparer.Ordinal).ToArray();
             var properties = ParseProperties(document, property.Name, property.Value, pointer, metadata, diagnostics);
             result.Add(new SemanticCatalogMember(
                 property.Name,
                 identity,
                 OptionalString(property.Value, "display"),
                 aliases,
+                searchAliases,
+                historicalIdentities,
                 authorities,
                 GetBoolean(property.Value, "deprecated"),
+                GetBoolean(property.Value, "unknown"),
                 OptionalString(property.Value, "replacedBy"),
                 properties,
                 ParseSources(document, property.Value, $"{pointer}/sources"),
@@ -290,11 +304,52 @@ public sealed class SemanticIrCompiler
         return result;
     }
 
-    private static IReadOnlyList<SemanticAlias> ParseAliases(PortableDefinitionDocument document, JsonElement member, string pointer)
+    private static IReadOnlyList<SemanticAlias> ParseAliases(
+        PortableDefinitionDocument document,
+        JsonElement member,
+        string pointer,
+        ICollection<GenerationDiagnostic> diagnostics)
     {
-        if (!member.TryGetProperty("aliases", out var aliases) || aliases.ValueKind != JsonValueKind.Array) return Array.Empty<SemanticAlias>();
-        return aliases.EnumerateArray()
-            .Select((item, index) => new SemanticAlias(item.GetString()!, document.Locations.Find($"{pointer}/aliases/{index}")))
+        var hasLegacy = member.TryGetProperty("aliases", out _);
+        var hasExplicit = member.TryGetProperty("parseAliases", out _);
+        if (hasLegacy && hasExplicit)
+        {
+            Add(diagnostics, "GENV2321", "A catalog member cannot declare both 'aliases' and 'parseAliases'. Use 'parseAliases' for new definitions.", document, $"{pointer}/parseAliases");
+            return Array.Empty<SemanticAlias>();
+        }
+
+        return ParseAliasArray(document, member, pointer, hasExplicit ? "parseAliases" : "aliases", diagnostics);
+    }
+
+    private static IReadOnlyList<SemanticAlias> ParseAliasArray(
+        PortableDefinitionDocument document,
+        JsonElement member,
+        string pointer,
+        string propertyName,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (!member.TryGetProperty(propertyName, out var aliases)) return Array.Empty<SemanticAlias>();
+        if (aliases.ValueKind != JsonValueKind.Array)
+        {
+            Add(diagnostics, "GENV2321", $"Catalog member '{propertyName}' must be an array of non-empty strings.", document, $"{pointer}/{propertyName}");
+            return Array.Empty<SemanticAlias>();
+        }
+
+        var result = new List<SemanticAlias>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var index = 0;
+        foreach (var item in aliases.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(item.GetString()))
+                Add(diagnostics, "GENV2321", $"Catalog member '{propertyName}' entries must be non-empty strings.", document, $"{pointer}/{propertyName}/{index}");
+            else if (!seen.Add(item.GetString()!))
+                Add(diagnostics, "GENV2321", $"Catalog member '{propertyName}' contains duplicate value '{item.GetString()}'.", document, $"{pointer}/{propertyName}/{index}");
+            else
+                result.Add(new SemanticAlias(item.GetString()!, document.Locations.Find($"{pointer}/{propertyName}/{index}")));
+            index++;
+        }
+
+        return result
             .OrderBy(static item => item.Value, StringComparer.Ordinal)
             .ToArray();
     }
@@ -351,14 +406,50 @@ public sealed class SemanticIrCompiler
         return result;
     }
 
-    private static IReadOnlyList<SemanticAuthorityIdentity> ParseAuthorities(JsonElement member)
+    private static IReadOnlyList<SemanticAuthorityIdentity> ParseAuthorities(
+        PortableDefinitionDocument document,
+        JsonElement member,
+        string pointer,
+        ICollection<GenerationDiagnostic> diagnostics)
     {
-        if (!member.TryGetProperty("authorityIdentities", out var values) || values.ValueKind != JsonValueKind.Array) return Array.Empty<SemanticAuthorityIdentity>();
-        return values.EnumerateArray().Select(static item => new SemanticAuthorityIdentity(
-            item.GetProperty("authority").GetString()!,
-            item.GetProperty("scheme").GetString()!,
-            item.GetProperty("value").GetString()!,
-            OptionalString(item, "instance"))).ToArray();
+        if (!member.TryGetProperty("authorityIdentities", out var values)) return Array.Empty<SemanticAuthorityIdentity>();
+        if (values.ValueKind != JsonValueKind.Array)
+        {
+            Add(diagnostics, "GENV2321", "Catalog authority identities must be an array.", document, $"{pointer}/authorityIdentities");
+            return Array.Empty<SemanticAuthorityIdentity>();
+        }
+
+        var result = new List<SemanticAuthorityIdentity>();
+        var index = 0;
+        foreach (var item in values.EnumerateArray())
+        {
+            var itemPointer = $"{pointer}/authorityIdentities/{index}";
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                Add(diagnostics, "GENV2321", "An authority identity must be an object.", document, itemPointer);
+                index++;
+                continue;
+            }
+            ValidateObjectProperties(document, item, new[] { "authority", "scheme", "value", "instance" }, itemPointer, "authority identity", "GENV2321", diagnostics);
+            if (!TryNonEmpty(item, "authority", out var authority)
+                | !TryNonEmpty(item, "scheme", out var scheme)
+                | !TryNonEmpty(item, "value", out var value))
+            {
+                Add(diagnostics, "GENV2321", "Authority identities require non-empty authority, scheme, and value strings.", document, itemPointer);
+                index++;
+                continue;
+            }
+            var instance = OptionalString(item, "instance");
+            if (item.TryGetProperty("instance", out _) && string.IsNullOrEmpty(instance))
+            {
+                Add(diagnostics, "GENV2321", "Authority identity instance must be a non-empty string when present.", document, $"{itemPointer}/instance");
+                index++;
+                continue;
+            }
+            result.Add(new SemanticAuthorityIdentity(authority, scheme, value, instance, document.Locations.Find(itemPointer)));
+            index++;
+        }
+        return result;
     }
 
     private static IReadOnlyList<SemanticValidationRule> ParseValidation(
@@ -975,7 +1066,7 @@ public sealed class SemanticIrCompiler
         foreach (var member in members)
         {
             AddToken(member.Identity, member.Name, member.IdentitySource);
-            foreach (var alias in member.Aliases) AddToken(alias.Value, member.Name, alias.Source);
+            foreach (var alias in member.ParseAliases) AddToken(alias.Value, member.Name, alias.Source);
         }
 
         void AddToken(string token, string memberName, SourceLocation source)
@@ -1010,7 +1101,96 @@ public sealed class SemanticIrCompiler
             {
                 Add(diagnostics, "GENV2305", $"Replacement identity '{member.ReplacedBy}' is not declared by this catalog.", document, $"/values/{EscapePointer(member.Name)}/replacedBy");
             }
+            else if (!member.Deprecated)
+            {
+                Add(diagnostics, "GENV2305", "A replacement link is valid only on a deprecated catalog member.", document, $"/values/{EscapePointer(member.Name)}/replacedBy");
+            }
         }
+
+        foreach (var start in members.Where(static item => item.ReplacedBy is not null))
+        {
+            var visited = new HashSet<string>(StringComparer.Ordinal) { start.Identity };
+            var current = start;
+            while (current.ReplacedBy is not null && identities.Contains(current.ReplacedBy))
+            {
+                if (!visited.Add(current.ReplacedBy))
+                {
+                    Add(diagnostics, "GENV2305", $"Replacement chain for '{start.Name}' contains a cycle.", document, $"/values/{EscapePointer(start.Name)}/replacedBy");
+                    break;
+                }
+                current = members.Single(item => string.Equals(item.Identity, current.ReplacedBy, StringComparison.Ordinal));
+            }
+        }
+    }
+
+    private static void ValidateCatalogResolution(
+        PortableDefinitionDocument document,
+        IReadOnlyList<SemanticCatalogMember> members,
+        SemanticParsingPolicy parsing,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        var unknown = members.Where(static item => item.Unknown).ToArray();
+        if (unknown.Length > 1)
+        {
+            diagnostics.Add(new GenerationDiagnostic("GENV2322", GenerationDiagnosticSeverity.Error,
+                "A catalog may declare at most one explicit unknown member.", unknown[1].Source, new[] { unknown[0].Source }));
+        }
+
+        var historical = new Dictionary<string, (string Member, SourceLocation Source)>(StringComparer.Ordinal);
+        foreach (var member in members)
+        {
+            Seed(member.Identity, member.Name, member.IdentitySource);
+            foreach (var alias in member.ParseAliases) Seed(alias.Value, member.Name, alias.Source);
+        }
+        foreach (var member in members)
+        {
+            foreach (var alias in member.HistoricalIdentities) AddHistorical(alias.Value, member.Name, alias.Source);
+        }
+
+        var authorities = new Dictionary<string, (string Member, SourceLocation Source)>(StringComparer.Ordinal);
+        foreach (var member in members)
+        {
+            for (var index = 0; index < member.AuthorityIdentities.Count; index++)
+            {
+                var identity = member.AuthorityIdentities[index];
+                var key = string.Join("\u001f", identity.Authority, identity.Scheme, identity.Instance ?? string.Empty, identity.Value);
+                var source = identity.Source;
+                if (authorities.TryGetValue(key, out var previous))
+                    diagnostics.Add(new GenerationDiagnostic("GENV2321", GenerationDiagnosticSeverity.Error,
+                        $"Authority identity '{identity.Authority}/{identity.Scheme}/{identity.Value}' is duplicated or ambiguous.", source, new[] { previous.Source }));
+                else authorities[key] = (member.Name, source);
+            }
+        }
+
+        void AddHistorical(string token, string memberName, SourceLocation source)
+        {
+            var normalized = parsing.Trim ? token.Trim() : token;
+            if (string.Equals(parsing.Comparison, "ordinalIgnoreCase", StringComparison.Ordinal)) normalized = normalized.ToUpperInvariant();
+            if (historical.TryGetValue(normalized, out var previous))
+                diagnostics.Add(new GenerationDiagnostic("GENV2321", GenerationDiagnosticSeverity.Error,
+                    $"Historical identity '{token}' is duplicated or ambiguous with member '{previous.Member}'.", source, new[] { previous.Source }));
+            else historical[normalized] = (memberName, source);
+        }
+
+        void Seed(string token, string memberName, SourceLocation source)
+        {
+            var normalized = parsing.Trim ? token.Trim() : token;
+            if (string.Equals(parsing.Comparison, "ordinalIgnoreCase", StringComparison.Ordinal)) normalized = normalized.ToUpperInvariant();
+            if (!historical.ContainsKey(normalized)) historical.Add(normalized, (memberName, source));
+        }
+    }
+
+    private static bool TryNonEmpty(JsonElement element, string propertyName, out string value)
+    {
+        if (element.TryGetProperty(propertyName, out var property)
+            && property.ValueKind == JsonValueKind.String
+            && !string.IsNullOrEmpty(property.GetString()))
+        {
+            value = property.GetString()!;
+            return true;
+        }
+        value = string.Empty;
+        return false;
     }
 
     private static void ValidateTransforms(

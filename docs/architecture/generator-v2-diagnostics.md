@@ -67,6 +67,8 @@ These descriptors are tracked in `AnalyzerReleases.Unshipped.md` until their fir
 | `GENV2318` | A transform endpoint is not a numeric atomic definition. |
 | `GENV2319` | Catalog metadata is missing, unknown, or incompatible with its declared semantic type. |
 | `GENV2320` | Catalog storage or identity is incompatible with the bounded catalog contract. |
+| `GENV2321` | Catalog parse, historical, or authority identity roles are malformed or ambiguous. |
+| `GENV2322` | More than one catalog member is marked as the explicit unknown value. |
 | `GENV2401` | The backend does not support the semantic IR version. |
 | `GENV2402` | The backend has no explicit representation for a used primitive. |
 | `GENV2403` | The backend does not support a resolved semantic capability. |

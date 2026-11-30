@@ -32,7 +32,13 @@ public sealed record SemanticTypeReference(
 
 public sealed record SemanticParsingPolicy(string Comparison, bool Trim);
 
-public sealed record SemanticAuthorityIdentity(string Authority, string Scheme, string Value, string? Instance);
+public sealed record SemanticAuthorityIdentity(string Authority, string Scheme, string Value, string? Instance, SourceLocation Source)
+{
+    public SemanticAuthorityIdentity(string authority, string scheme, string value, string? instance)
+        : this(authority, scheme, value, instance, new SourceLocation(string.Empty))
+    {
+    }
+}
 
 public sealed record SemanticSourceReference(string SourceId, string? RecordId, string? Edition, string? Pointer);
 
@@ -44,14 +50,37 @@ public sealed record SemanticCatalogMember(
     string Name,
     string Identity,
     string? Display,
-    IReadOnlyList<SemanticAlias> Aliases,
+    IReadOnlyList<SemanticAlias> ParseAliases,
+    IReadOnlyList<SemanticAlias> SearchAliases,
+    IReadOnlyList<SemanticAlias> HistoricalIdentities,
     IReadOnlyList<SemanticAuthorityIdentity> AuthorityIdentities,
     bool Deprecated,
+    bool Unknown,
     string? ReplacedBy,
     IReadOnlyDictionary<string, string> Properties,
     IReadOnlyList<SemanticSourceReference> Sources,
     SourceLocation Source,
-    SourceLocation IdentitySource);
+    SourceLocation IdentitySource)
+{
+    public SemanticCatalogMember(
+        string name,
+        string identity,
+        string? display,
+        IReadOnlyList<SemanticAlias> aliases,
+        IReadOnlyList<SemanticAuthorityIdentity> authorityIdentities,
+        bool deprecated,
+        string? replacedBy,
+        IReadOnlyDictionary<string, string> properties,
+        IReadOnlyList<SemanticSourceReference> sources,
+        SourceLocation source,
+        SourceLocation identitySource)
+        : this(name, identity, display, aliases, Array.Empty<SemanticAlias>(), Array.Empty<SemanticAlias>(), authorityIdentities, deprecated, false, replacedBy, properties, sources, source, identitySource)
+    {
+    }
+
+    // Compatibility alias for the provisional v2 IR surface. New code should use ParseAliases.
+    public IReadOnlyList<SemanticAlias> Aliases => ParseAliases;
+}
 
 public sealed record SemanticValidationRule(string Name, string CanonicalValue, SemanticExactNumber? ExactNumber, SourceLocation Source);
 

@@ -34,6 +34,7 @@ Canonical catalog identities and canonical composite encodings are persistence i
 - resolved validation, normalization, construction, parsing, formatting, conversion, operator, serialization, integration, and metadata capabilities;
 - portable primitive or generated-definition type references;
 - catalog metadata declarations, named members, canonical identities, aliases, authority-qualified identities, deprecation/replacement links, metadata values, and provenance;
+- distinct parse aliases, search aliases, historical identities, display labels, explicit unknown state, and ambiguity-preserving resolution intent;
 - atomic storage, validation rules, and the optional canonical explicit-default value; and
 - ordered composite parts plus delimiter, escaping, version, and maximum-length intent.
 
@@ -71,6 +72,8 @@ Semantic diagnostics:
 | `GENV2318` | A transform source or target is not a numeric atomic definition. |
 | `GENV2319` | Catalog metadata is missing, unknown, or incompatible with its declared semantic type. |
 | `GENV2320` | Catalog storage or a member identity is incompatible with the bounded catalog identity contract. |
+| `GENV2321` | Catalog parse, historical, or authority identity roles are malformed or ambiguous. |
+| `GENV2322` | A catalog declares multiple explicit unknown members. |
 
 Backend negotiation diagnostics:
 

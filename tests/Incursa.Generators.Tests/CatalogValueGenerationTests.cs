@@ -92,6 +92,117 @@ public sealed class CatalogValueGenerationTests
         CompileAndInvoke(Generate(("status.catalog.json", definition)), probe, "Fixtures.Catalog.NumericProbe");
     }
 
+    [Fact]
+    public void Rich_catalog_keeps_parse_search_history_authority_and_canonical_identity_distinct()
+    {
+        const string definition = """
+            {
+              "schemaVersion":"2.0", "family":"catalog", "id":"Fixtures.Catalog.Currency",
+              "parsing":{"comparison":"ordinalIgnoreCase","trim":true},
+              "values":{
+                "USD":{"identity":"USD","display":"US Dollar","parseAliases":["dollar"],"searchAliases":["buck"],"historicalIdentities":["US$"],"authorityIdentities":[{"authority":"iso","scheme":"alpha","value":"USD"}]},
+                "OldUS":{"identity":"USN","deprecated":true,"replacedBy":"USD"},
+                "Unknown":{"identity":"UNKNOWN","unknown":true,"searchAliases":["dollar"]}
+              }
+            }
+            """;
+        const string probe = """
+            namespace Fixtures.Catalog;
+            public static class RichProbe
+            {
+                public static void Run()
+                {
+                    if (!Currency.TryParse(" dollar ", out var parsed) || parsed != Currency.USD) throw new System.Exception("parse alias");
+                    if (Currency.TryParse("US$", out _) || Currency.TryParse("missing", out _)) throw new System.Exception("undeclared identity parsed");
+                    if (!Currency.TryResolveHistorical(" us$ ", out var historical) || historical != Currency.USD) throw new System.Exception("history");
+                    if (!Currency.TryResolveAuthorityIdentity("iso", "alpha", "USD", null, out var authority) || authority != Currency.USD) throw new System.Exception("authority");
+                    if (!Currency.OldUS.IsDeprecated || Currency.OldUS.Replacement != Currency.USD) throw new System.Exception("replacement");
+                    if (!Currency.Unknown.IsUnknown || Currency.USD.IsUnknown) throw new System.Exception("unknown");
+                    if (Currency.Search("buck").Count != 1 || Currency.Search("buck")[0] != Currency.USD) throw new System.Exception("search");
+                    if (Currency.Search("dollar").Count != 2 || Currency.TrySearchSingle("dollar", out _)) throw new System.Exception("ambiguity");
+                    if (Currency.USD.Map(caseOldUS: () => 1, caseUSD: () => 2, caseUnknown: () => 3) != 2) throw new System.Exception("map");
+                    var switched = 0;
+                    Currency.OldUS.Switch(caseOldUS: () => switched = 1, caseUSD: () => switched = 2, caseUnknown: () => switched = 3);
+                    if (switched != 1 || default(Currency).MapDefined(_ => 1, () => 9) != 9) throw new System.Exception("switch fallback");
+                    var json = System.Text.Json.JsonSerializer.Serialize(parsed);
+                    if (json != "\"USD\"") throw new System.Exception("canonical serialization");
+                }
+            }
+            """;
+
+        var generated = Generate(("currency.catalog.json", definition));
+        generated.ShouldContain("public void Switch(");
+        generated.ShouldContain("public TResult Map<TResult>(");
+        CompileAndInvoke(generated, probe, "Fixtures.Catalog.RichProbe");
+    }
+
+    [Fact]
+    [Trait("Category", "ExtendedTest")]
+    public void Large_catalog_uses_bounded_matching_surface_and_generates_within_budget()
+    {
+        var values = string.Join(",", Enumerable.Range(0, 500).Select(index => $"\"Value{index:D3}\":{{\"identity\":\"V{index:D3}\",\"searchAliases\":[\"Search{index:D3}\"]}}"));
+        var definition = $"{{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Catalog.Large\",\"values\":{{{values}}}}}";
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+        var generated = Generate(("large.catalog.json", definition));
+
+        stopwatch.Stop();
+        generated.ShouldContain("SwitchDefined");
+        generated.ShouldContain("MapDefined");
+        generated.ShouldNotContain("public void Switch(");
+        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(30));
+        const string probe = """
+            namespace Fixtures.Catalog;
+            public static class LargeProbe
+            {
+                public static void Run()
+                {
+                    for (var i = 0; i < 1_000; i++)
+                    {
+                        if (!Large.TryParse("V499", out var value) || value != Large.Value499) throw new System.Exception("large parse");
+                        if (Large.Search("Search499").Count != 1) throw new System.Exception("large search");
+                        if (value.MapDefined(_ => 1, () => 0) != 1) throw new System.Exception("large map");
+                    }
+                }
+            }
+            """;
+        CompileAndInvoke(generated, probe, "Fixtures.Catalog.LargeProbe");
+    }
+
+    [Fact]
+    public void Small_catalog_member_addition_makes_stale_exhaustive_match_fail_to_compile()
+    {
+        const string definition = """
+            {"schemaVersion":"2.0","family":"catalog","id":"Fixtures.Catalog.Signal","values":{"A":{"identity":"A"},"B":{"identity":"B"},"C":{"identity":"C"}}}
+            """;
+        const string staleCallSite = """
+            namespace Fixtures.Catalog;
+            public static class Stale { public static void Use() => Signal.A.Switch(() => { }, () => { }); }
+            """;
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator).Select(static path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create("StaleCatalogMatch",
+            new[] { Generate(("signal.catalog.json", definition)), staleCallSite }.Select(static source => CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Latest))),
+            references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        compilation.GetDiagnostics(TestContext.Current.CancellationToken).Any(static item => string.Equals(item.Id, "CS7036", StringComparison.Ordinal)).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Bad\",\"values\":{\"A\":{\"identity\":\"A\",\"aliases\":[\"x\"],\"parseAliases\":[\"y\"]}}}", "GENV2321", "/values/A/parseAliases")]
+    [InlineData("{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Bad\",\"values\":{\"A\":{\"identity\":\"A\",\"historicalIdentities\":[\"B\"]},\"B\":{\"identity\":\"B\"}}}", "GENV2321", "/values/A/historicalIdentities/0")]
+    [InlineData("{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Bad\",\"values\":{\"A\":{\"identity\":\"A\",\"unknown\":true},\"B\":{\"identity\":\"B\",\"unknown\":true}}}", "GENV2322", "/values/B")]
+    [InlineData("{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Bad\",\"values\":{\"A\":{\"identity\":\"A\",\"replacedBy\":\"B\"},\"B\":{\"identity\":\"B\"}}}", "GENV2305", "/values/A/replacedBy")]
+    [InlineData("{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Bad\",\"values\":{\"A\":{\"identity\":\"A\",\"authorityIdentities\":[{\"authority\":\"x\",\"scheme\":\"code\",\"value\":\"1\"}]},\"B\":{\"identity\":\"B\",\"authorityIdentities\":[{\"authority\":\"x\",\"scheme\":\"code\",\"value\":\"1\"}]}}}", "GENV2321", "/values/B/authorityIdentities/0")]
+    [InlineData("{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Bad\",\"values\":{\"A\":{\"identity\":\"A\",\"deprecated\":true,\"replacedBy\":\"B\"},\"B\":{\"identity\":\"B\",\"deprecated\":true,\"replacedBy\":\"A\"}}}", "GENV2305", "/values/A/replacedBy")]
+    public void Rich_catalog_ambiguity_and_history_failures_are_source_addressable(string definition, string id, string pointer)
+    {
+        var result = Run(("bad.catalog.json", definition));
+
+        result.Success.ShouldBeFalse();
+        result.Diagnostics.Any(item => string.Equals(item.Id, id, StringComparison.Ordinal)
+            && item.Location is not null && string.Equals(item.Location.Pointer, pointer, StringComparison.Ordinal)).ShouldBeTrue();
+    }
+
     [Theory]
     [InlineData("{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Bad\",\"metadata\":{\"rank\":{\"type\":\"int32\",\"required\":true}},\"values\":{\"A\":{\"identity\":\"A\"}}}", "/values/A/properties/rank")]
     [InlineData("{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Bad\",\"metadata\":{\"rank\":{\"type\":\"int32\"}},\"values\":{\"A\":{\"identity\":\"A\",\"properties\":{\"other\":1}}}}", "/values/A/properties/other")]

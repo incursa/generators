@@ -65,6 +65,26 @@ internal static class Program
             throw new InvalidOperationException("Portable catalog parsing or static metadata is incorrect.");
         }
 
+        if (PortableCatalog.TryParse("OLD-A", out _)
+            || !PortableCatalog.TryResolveHistorical(" old-a ", out var historical)
+            || historical != PortableCatalog.Primary
+            || !PortableCatalog.TryResolveAuthorityIdentity("example", "code", "A", out var external)
+            || external != PortableCatalog.Primary)
+        {
+            throw new InvalidOperationException("Portable catalog identity roles are not isolated.");
+        }
+
+        if (!PortableCatalog.Legacy.IsDeprecated || PortableCatalog.Legacy.Replacement != PortableCatalog.Primary
+            || !PortableCatalog.Unknown.IsUnknown || PortableCatalog.Search("preferred").Count != 1)
+        {
+            throw new InvalidOperationException("Portable catalog behavior is incorrect.");
+        }
+
+        if (PortableCatalog.Primary.Map(caseCustom: () => 1, caseLegacy: () => 2, casePrimary: () => 3, caseUnknown: () => 4) != 3)
+        {
+            throw new InvalidOperationException("Portable catalog exhaustive matching is incorrect.");
+        }
+
         var portableJson = JsonSerializer.Serialize(PortableCatalog.Custom);
         if (!string.Equals(portableJson, "\"example:CUSTOM\"", StringComparison.Ordinal)
             || JsonSerializer.Deserialize<PortableCatalog>(portableJson) != PortableCatalog.Custom)

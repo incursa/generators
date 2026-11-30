@@ -41,6 +41,8 @@ All three standard profiles enable validation, normalization, throwing and nonth
 
 Catalog profiles additionally expose authority-qualified identities, deprecation/history, and provenance. Atomic and composite profiles enable throwing and nonthrowing factories. Only the atomic profile selects explicit storage conversions. No standard profile emits an implicit conversion.
 
+The catalog standard profile also requires `catalog.matching`, `catalog.search`, and `catalog.history`. Backends must preserve role separation: search terms do not become parse aliases, historical identities do not become canonical output, and ambiguity cannot be resolved by catalog order.
+
 Numeric atomic defaults are storage fidelity, checked overflow, and no rounding. Nonnumeric values use `backendDefault` as an inapplicable overflow placeholder. Numeric atomics may deliberately require exact or approximate fidelity, a rounding mode, fixed/affine/external transforms, arithmetic, checked operators, or generic math. The backend lowering profile chooses language-specific representations such as C# `decimal`/`BigInteger`, Java `BigDecimal`/`BigInteger`, JavaScript `BigInt`/string/decimal-library values, or SQL precision. Those representation names never appear in canonical definitions or semantic IR.
 
 ## Behavioral contracts

@@ -14,7 +14,9 @@
     "note": { "type": { "primitive": "string", "nullable": true } }
   },
   "values": {
-    "USD": { "identity": "USD", "properties": { "numericCode": 840, "minorUnit": 2, "standard": true, "note": null }, "authorityIdentities": [{ "authority": "example", "scheme": "alpha", "value": "USD" }] },
+    "USD": { "identity": "USD", "display": "US Dollar", "parseAliases": ["usd-code"], "searchAliases": ["dollar"], "historicalIdentities": ["US$"], "properties": { "numericCode": 840, "minorUnit": 2, "standard": true, "note": null }, "authorityIdentities": [{ "authority": "example", "scheme": "alpha", "value": "USD" }] },
+    "OldUSD": { "identity": "USN", "deprecated": true, "replacedBy": "USD", "properties": { "numericCode": 997, "minorUnit": 2, "standard": false, "note": "historical example" } },
+    "Unknown": { "identity": "UNKNOWN", "unknown": true, "properties": { "numericCode": 0, "minorUnit": 0, "standard": false, "note": "explicit sentinel" } },
     "Credits": { "identity": "example:CREDITS", "properties": { "numericCode": 0, "minorUnit": 2, "standard": false, "note": "consumer-owned" } }
   }
 }

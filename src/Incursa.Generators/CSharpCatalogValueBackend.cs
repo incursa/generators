@@ -61,6 +61,7 @@ public sealed class CSharpCatalogValueBackend : SemanticIrBackend
             "value.serialization.scalar", "value.serialization.propertyNames", "value.integrations.json",
             "value.integrations.typeConverter", "value.metadata.authorityIdentities",
             "value.metadata.deprecationHistory", "value.metadata.provenance",
+            "value.catalog.matching", "value.catalog.search", "value.catalog.history",
         };
         var mappings = new Dictionary<SemanticPrimitiveKind, string>
         {
@@ -109,8 +110,9 @@ internal static class CSharpCatalogValueEmitter
 
         EmitTables(builder, definition, storage, storageType);
         EmitMembers(builder, definition, name.TypeName);
-        EmitProperties(builder, definition, storage, storageType);
+        EmitProperties(builder, definition, storage, storageType, name.TypeName);
         EmitParsing(builder, definition, storage, storageType, name.TypeName);
+        EmitCatalogBehavior(builder, definition, name.TypeName);
         EmitEquality(builder, name.TypeName);
         builder.AppendLine("}");
         if (definition.Capabilities.IsEnabled("integrations.typeConverter")) EmitTypeConverter(builder, name.TypeName);
@@ -123,11 +125,11 @@ internal static class CSharpCatalogValueEmitter
     {
         if (!string.Equals(definition.Openness, "closed", StringComparison.Ordinal)) Error("GENV2522", "The C# catalog backend currently supports only closed catalogs.", "/openness");
         if (!string.Equals(definition.DefaultBehavior, "invalid", StringComparison.Ordinal)) Error("GENV2522", "The C# catalog backend currently requires invalid default behavior.", "/defaultBehavior");
-        if (definition.Storage?.Primitive != SemanticPrimitiveKind.String && definition.Members.Any(static item => item.Aliases.Count > 0))
+        if (definition.Storage?.Primitive != SemanticPrimitiveKind.String && definition.Members.Any(static item => item.ParseAliases.Count > 0))
             Error("GENV2522", "Alternate parse aliases currently require string catalog storage.", "/values");
 
         var names = new Dictionary<string, SourceLocation>(StringComparer.Ordinal);
-        foreach (var reserved in new[] { "AllValues", "DisplayName", "IsDefined", "Parse", "TryParse", "Value" })
+        foreach (var reserved in new[] { "AllValues", "DisplayName", "IsDefined", "IsDeprecated", "IsUnknown", "Map", "MapDefined", "Parse", "Replacement", "Search", "Switch", "SwitchDefined", "TryParse", "TryResolveAuthorityIdentity", "TryResolveHistorical", "TrySearchSingle", "Value" })
             names.Add(reserved, definition.Locations.Find("/id"));
         foreach (var member in definition.Members)
         {
@@ -182,6 +184,20 @@ internal static class CSharpCatalogValueEmitter
             .AppendLine("    private static readonly string?[] DisplayNames = new string?[]")
             .AppendLine("    {").AppendLine("        null,");
         foreach (var member in d.Members) b.Append("        ").Append(CSharpEmission.StringLiteral(member.Display ?? member.Name)).AppendLine(",");
+        b.AppendLine("    };")
+            .AppendLine("    private static readonly bool[] DeprecatedFlags = new bool[]")
+            .AppendLine("    {").AppendLine("        false,");
+        foreach (var member in d.Members) b.Append("        ").Append(member.Deprecated ? "true" : "false").AppendLine(",");
+        b.AppendLine("    };")
+            .AppendLine("    private static readonly bool[] UnknownFlags = new bool[]")
+            .AppendLine("    {").AppendLine("        false,");
+        foreach (var member in d.Members) b.Append("        ").Append(member.Unknown ? "true" : "false").AppendLine(",");
+        b.AppendLine("    };")
+            .AppendLine("    private static readonly int[] ReplacementIndexes = new int[]")
+            .AppendLine("    {").AppendLine("        0,");
+        var indexes = d.Members.Select((member, index) => new { member.Identity, Index = index + 1 }).ToDictionary(static item => item.Identity, static item => item.Index, StringComparer.Ordinal);
+        foreach (var member in d.Members)
+            b.Append("        ").Append(member.ReplacedBy is not null && indexes.TryGetValue(member.ReplacedBy, out var replacementIndex) ? replacementIndex : 0).AppendLine(",");
         b.AppendLine("    };").AppendLine();
 
         foreach (var field in d.Metadata)
@@ -216,11 +232,14 @@ internal static class CSharpCatalogValueEmitter
             .Append("    public static global::System.Collections.Generic.IReadOnlyList<").Append(typeName).AppendLine("> AllValues => AllReadOnly;").AppendLine();
     }
 
-    private static void EmitProperties(StringBuilder b, SemanticIrDefinition d, SemanticPrimitiveKind storage, string storageType)
+    private static void EmitProperties(StringBuilder b, SemanticIrDefinition d, SemanticPrimitiveKind storage, string storageType, string typeName)
     {
         b.AppendLine("    public bool IsDefined => (uint)(this.index - 1) < (uint)All.Length;")
             .Append("    public ").Append(storageType).AppendLine(" Value => this.IsDefined ? Identities[this.index] : throw Undefined();")
-            .AppendLine("    public string DisplayName => this.IsDefined ? DisplayNames[this.index]! : throw Undefined();");
+            .AppendLine("    public string DisplayName => this.IsDefined ? DisplayNames[this.index]! : throw Undefined();")
+            .AppendLine("    public bool IsDeprecated => this.IsDefined ? DeprecatedFlags[this.index] : throw Undefined();")
+            .AppendLine("    public bool IsUnknown => this.IsDefined ? UnknownFlags[this.index] : throw Undefined();")
+            .Append("    public ").Append(typeName).AppendLine("? Replacement => this.IsDefined ? (ReplacementIndexes[this.index] == 0 ? null : new(ReplacementIndexes[this.index])) : throw Undefined();");
         foreach (var field in d.Metadata)
         {
             TryType(field.Type.Primitive, out var type);
@@ -250,7 +269,7 @@ internal static class CSharpCatalogValueEmitter
                 .AppendLine("        {")
                 .Append("            if (global::System.String.Equals(value, Identities[i], global::System.StringComparison.").Append(comparison).AppendLine(")) { result = new(i); return true; }");
             foreach (var (member, i) in d.Members.Select((member, index) => (member, index + 1)))
-                foreach (var alias in member.Aliases)
+                foreach (var alias in member.ParseAliases)
                     b.Append("            if (global::System.String.Equals(value, ").Append(CSharpEmission.StringLiteral(alias.Value)).Append(", global::System.StringComparison.").Append(comparison).Append(") ) { result = new(").Append(i).AppendLine("); return true; }");
             b.AppendLine("        }");
         }
@@ -266,6 +285,97 @@ internal static class CSharpCatalogValueEmitter
             .AppendLine("        global::System.ArgumentNullException.ThrowIfNull(value);")
             .AppendLine("        return TryParse(value, out var result) ? result : throw new global::System.FormatException(\"The value is not a declared catalog identity.\");")
             .AppendLine("    }").AppendLine();
+    }
+
+    private static void EmitCatalogBehavior(StringBuilder b, SemanticIrDefinition d, string typeName)
+    {
+        var comparison = d.Parsing.Comparison == "ordinalIgnoreCase" ? "OrdinalIgnoreCase" : "Ordinal";
+        if (d.Capabilities.IsEnabled("catalog.history"))
+        {
+            b.Append("    public static bool TryResolveHistorical(string? value, out ").Append(typeName).AppendLine(" result)")
+                .AppendLine("    {").AppendLine("        result = default;").AppendLine("        if (value is null) return false;");
+            if (d.Parsing.Trim) b.AppendLine("        value = value.Trim();");
+            b.AppendLine("        if (value.Length == 0) return false;");
+            foreach (var (member, index) in d.Members.Select((member, index) => (member, index + 1)))
+            {
+                b.Append("        if (global::System.String.Equals(value, ").Append(CSharpEmission.StringLiteral(member.Identity)).Append(", global::System.StringComparison.").Append(comparison).Append(")");
+                foreach (var alias in member.HistoricalIdentities)
+                    b.Append(" || global::System.String.Equals(value, ").Append(CSharpEmission.StringLiteral(alias.Value)).Append(", global::System.StringComparison.").Append(comparison).Append(')');
+                b.Append(") { result = new(").Append(index).AppendLine("); return true; }");
+            }
+            b.AppendLine("        return false;").AppendLine("    }").AppendLine();
+
+            b.Append("    public static bool TryResolveAuthorityIdentity(string authority, string scheme, string value, string? instance, out ").Append(typeName).AppendLine(" result)")
+                .AppendLine("    {")
+                .AppendLine("        global::System.ArgumentNullException.ThrowIfNull(authority);")
+                .AppendLine("        global::System.ArgumentNullException.ThrowIfNull(scheme);")
+                .AppendLine("        global::System.ArgumentNullException.ThrowIfNull(value);")
+                .AppendLine("        result = default;");
+            foreach (var (member, index) in d.Members.Select((member, index) => (member, index + 1)))
+            foreach (var identity in member.AuthorityIdentities)
+            {
+                b.Append("        if (global::System.String.Equals(authority, ").Append(CSharpEmission.StringLiteral(identity.Authority)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(scheme, ").Append(CSharpEmission.StringLiteral(identity.Scheme)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(value, ").Append(CSharpEmission.StringLiteral(identity.Value)).Append(", global::System.StringComparison.Ordinal) && global::System.String.Equals(instance, ").Append(identity.Instance is null ? "null" : CSharpEmission.StringLiteral(identity.Instance)).Append(", global::System.StringComparison.Ordinal)) { result = new(").Append(index).AppendLine("); return true; }");
+            }
+            b.AppendLine("        return false;").AppendLine("    }")
+                .Append("    public static bool TryResolveAuthorityIdentity(string authority, string scheme, string value, out ").Append(typeName).AppendLine(" result) => TryResolveAuthorityIdentity(authority, scheme, value, null, out result);").AppendLine();
+        }
+
+        if (d.Capabilities.IsEnabled("catalog.search"))
+        {
+            b.Append("    public static global::System.Collections.Generic.IReadOnlyList<").Append(typeName).AppendLine("> Search(string? value)")
+                .AppendLine("    {").Append("        if (value is null) return global::System.Array.Empty<").Append(typeName).AppendLine(">();");
+            if (d.Parsing.Trim) b.AppendLine("        value = value.Trim();");
+            b.Append("        if (value.Length == 0) return global::System.Array.Empty<").Append(typeName).AppendLine(">();")
+                .Append("        var matches = new global::System.Collections.Generic.List<").Append(typeName).AppendLine(">();");
+            foreach (var member in d.Members)
+            {
+                var tokens = new[] { member.Name, member.Display ?? member.Name, member.Identity }
+                    .Concat(member.ParseAliases.Select(static item => item.Value))
+                    .Concat(member.SearchAliases.Select(static item => item.Value))
+                    .Distinct(StringComparer.Ordinal).ToArray();
+                b.Append("        if (");
+                for (var i = 0; i < tokens.Length; i++)
+                {
+                    if (i > 0) b.Append(" || ");
+                    b.Append("global::System.String.Equals(value, ").Append(CSharpEmission.StringLiteral(tokens[i])).Append(", global::System.StringComparison.").Append(comparison).Append(')');
+                }
+                b.Append(") matches.Add(").Append(CSharpEmission.Identifier(member.Name.Replace('-', '_'))).AppendLine(");");
+            }
+            b.Append("        return matches.Count == 0 ? global::System.Array.Empty<").Append(typeName).AppendLine(">() : matches.AsReadOnly();")
+                .AppendLine("    }")
+                .Append("    public static bool TrySearchSingle(string? value, out ").Append(typeName).AppendLine(" result)")
+                .AppendLine("    {").AppendLine("        var matches = Search(value);")
+                .AppendLine("        if (matches.Count == 1) { result = matches[0]; return true; }")
+                .AppendLine("        result = default;").AppendLine("        return false;").AppendLine("    }").AppendLine();
+        }
+
+        if (d.Capabilities.IsEnabled("catalog.matching"))
+        {
+            b.Append("    public void SwitchDefined(global::System.Action<").Append(typeName).AppendLine("> onDefined, global::System.Action onUndefined)")
+                .AppendLine("    {").AppendLine("        global::System.ArgumentNullException.ThrowIfNull(onDefined);")
+                .AppendLine("        global::System.ArgumentNullException.ThrowIfNull(onUndefined);")
+                .AppendLine("        if (this.IsDefined) onDefined(this); else onUndefined();").AppendLine("    }")
+                .Append("    public TResult MapDefined<TResult>(global::System.Func<").Append(typeName).AppendLine(", TResult> onDefined, global::System.Func<TResult> onUndefined)")
+                .AppendLine("    {").AppendLine("        global::System.ArgumentNullException.ThrowIfNull(onDefined);")
+                .AppendLine("        global::System.ArgumentNullException.ThrowIfNull(onUndefined);")
+                .AppendLine("        return this.IsDefined ? onDefined(this) : onUndefined();").AppendLine("    }").AppendLine();
+
+            if (d.Members.Count <= 25)
+            {
+                var parameters = d.Members.Select(member => "global::System.Action case" + member.Name.Replace('-', '_')).ToArray();
+                var resultParameters = d.Members.Select(member => "global::System.Func<TResult> case" + member.Name.Replace('-', '_')).ToArray();
+                b.Append("    public void Switch(").Append(string.Join(", ", parameters)).AppendLine(")")
+                    .AppendLine("    {").AppendLine("        switch (this.index)").AppendLine("        {");
+                foreach (var (member, index) in d.Members.Select((member, index) => (member, index + 1)))
+                    b.Append("            case ").Append(index).Append(": case").Append(member.Name.Replace('-', '_')).AppendLine("(); return;");
+                b.AppendLine("            default: throw Undefined();").AppendLine("        }").AppendLine("    }");
+                b.Append("    public TResult Map<TResult>(").Append(string.Join(", ", resultParameters)).AppendLine(")")
+                    .AppendLine("    {").AppendLine("        switch (this.index)").AppendLine("        {");
+                foreach (var (member, index) in d.Members.Select((member, index) => (member, index + 1)))
+                    b.Append("            case ").Append(index).Append(": return case").Append(member.Name.Replace('-', '_')).AppendLine("();");
+                b.AppendLine("            default: throw Undefined();").AppendLine("        }").AppendLine("    }").AppendLine();
+            }
+        }
     }
 
     private static void EmitEquality(StringBuilder b, string typeName)
