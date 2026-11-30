@@ -68,6 +68,10 @@ try {
             throw "The generator package does not discover Generator v2 '$suffix' inputs."
         }
     }
+
+    if (-not $props.Contains('CompilerVisibleProperty Include="IncursaGenerateValueConverters"', [System.StringComparison]::Ordinal)) {
+        throw 'The generator package does not expose IncursaGenerateValueConverters to Roslyn.'
+    }
 }
 finally {
     $packageArchive.Dispose()
@@ -89,10 +93,25 @@ Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'Incursa.Generators.Pa
 Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'PackageCurrency.enum.json') -Destination $workingDirectory
 Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'Program.cs') -Destination $workingDirectory
 $projectPath = Join-Path $workingDirectory 'Incursa.Generators.PackageOnlyConsumer.csproj'
+$localPackageCache = Join-Path $workingDirectory '.packages'
 
-dotnet restore $projectPath "-p:RestoreAdditionalProjectSources=$resolvedPackageDirectory" -p:GeneratorPackageVersion=$PackageVersion
+dotnet restore $projectPath `
+    "-p:RestoreAdditionalProjectSources=$resolvedPackageDirectory" `
+    "-p:RestorePackagesPath=$localPackageCache" `
+    -p:GeneratorPackageVersion=$PackageVersion
 if ($LASTEXITCODE -ne 0) {
     throw "Package-only consumer restore failed with exit code $LASTEXITCODE."
+}
+
+$invalidOptionOutput = dotnet build $projectPath --configuration Release --no-restore `
+    -p:GeneratorPackageVersion=$PackageVersion `
+    -p:IncursaGenerateValueConverters=invalid 2>&1 | Out-String
+if ($LASTEXITCODE -eq 0) {
+    throw 'Package-only consumer unexpectedly accepted an invalid IncursaGenerateValueConverters value.'
+}
+
+if (-not $invalidOptionOutput.Contains('BG007', [System.StringComparison]::Ordinal)) {
+    throw "Package-only consumer did not report BG007 for an invalid generator option.`n$invalidOptionOutput"
 }
 
 dotnet run --project $projectPath --configuration Release --no-restore -p:GeneratorPackageVersion=$PackageVersion
