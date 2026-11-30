@@ -11,6 +11,7 @@ It is designed for teams that want consistency, type safety, and low-boilerplate
 - Number-backed and string-backed enums
 - Multi-value and generic-backed types
 - DTO and entity models
+- Generator v2 BCL-only atomic values
 
 ## Installation
 
@@ -25,7 +26,7 @@ It is designed for teams that want consistency, type safety, and low-boilerplate
 
 ## Quick Start
 
-1. Add definition files (for example `*.string.json`, `*.enum.json`, `*.dto.json`, `*.dto.xml`) to your project.
+1. Add definition files (for example `*.atomic.json`, `*.string.json`, `*.enum.json`, `*.dto.json`, `*.dto.xml`) to your project.
 2. Build your project.
 3. Use the generated `.g.cs` files as normal domain types.
 
@@ -36,6 +37,21 @@ Example string-backed type definition:
   "name": "EmailAddress",
   "namespace": "MyApp.Domain",
   "regex": "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
+}
+```
+
+Portable atomic definition:
+
+```json
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "MyApp.Domain.OrderId",
+  "storage": "int64",
+  "defaultBehavior": "invalid",
+  "validation": {
+    "minimum": { "kind": "integer", "value": "1" }
+  }
 }
 ```
 
@@ -98,6 +114,7 @@ The complete capability and omission policy is documented in [the Generator v2 c
 - Repository docs and schema references: <https://github.com/incursa/generators/tree/main/docs>
 - Catalog-backed string enums: <https://github.com/incursa/generators/blob/main/docs/string-backed-enum-catalogs.md>
 - Immutable generator options: <https://github.com/incursa/generators/blob/main/docs/architecture/generator-options.md>
+- Generator v2 atomic values: <https://github.com/incursa/generators/blob/main/docs/atomic-values.md>
 - Sample inputs: <https://github.com/incursa/generators/tree/main/examples>
 
 ## Support

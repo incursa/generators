@@ -23,6 +23,7 @@ Implemented JSON generators in this repository:
 | Guid-backed type | `*.guid.json` | `name`, `namespace` |
 | Multi-value backed type | `*.multi.json` | `name`, `namespace` |
 | DTO/entity | `*.dto.json`, `*.entity.json` | `name`, `namespace` |
+| Generator v2 atomic value | `*.atomic.json` | `schemaVersion`, `family`, portable `id`, semantic `storage` |
 
 Notes:
 
@@ -42,9 +43,12 @@ Notes:
 - `**\*.multi.json`
 - `**\*.dto.json`
 - `**\*.entity.json`
+- `**\*.atomic.json`
 - `**\_generate.xml`
 
 It also includes `**\*.fast.json`, but there is no matching JSON source generator for that suffix in this repository.
+
+See [Generator v2 atomic values](atomic-values.md) for the portable definition, supported BCL mappings, default semantics, generated API, and persistence rules.
 
 ## Quick Start (Package)
 

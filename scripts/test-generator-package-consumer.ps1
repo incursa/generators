@@ -93,6 +93,7 @@ if (Test-Path -LiteralPath $workingDirectory) {
 New-Item -ItemType Directory -Path $workingDirectory | Out-Null
 Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'Incursa.Generators.PackageOnlyConsumer.csproj') -Destination $workingDirectory
 Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'PackageCurrency.enum.json') -Destination $workingDirectory
+Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'AtomicOrderId.atomic.json') -Destination $workingDirectory
 Copy-Item -LiteralPath (Join-Path $sourceProjectDirectory 'Program.cs') -Destination $workingDirectory
 $projectPath = Join-Path $workingDirectory 'Incursa.Generators.PackageOnlyConsumer.csproj'
 $localPackageCache = Join-Path $workingDirectory '.packages'

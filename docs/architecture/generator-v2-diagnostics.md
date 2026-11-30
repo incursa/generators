@@ -73,6 +73,10 @@ These descriptors are tracked in `AnalyzerReleases.Unshipped.md` until their fir
 | `GENV2406` | The backend does not support a required transform form. |
 | `GENV2407` | The backend cannot preserve a required numeric or transform policy. |
 | `GENV2408` | The backend lacks a named external-transform evaluator. |
+| `GENV2501` | Two portable definition IDs collide after deterministic target-language name lowering. |
+| `GENV2502` | The selected atomic default, normalization, or validation contract is incompatible with C# lowering. |
+| `GENV2503` | An explicit atomic default cannot be represented by the selected C# storage type. |
+| `GENV2504` | An atomic validation rule is invalid or incompatible with the selected storage type. |
 
 `APPDEF001`–`APPDEF009` are application-definition configuration errors, `APPDEF010`–`APPDEF017` are XML discovery/parsing errors, `APPDEF020`–`APPDEF030` are semantic validation errors, and `APPDEF031`–`APPDEF044` are emission, ownership, drift, and command-policy diagnostics. These IDs belong to the separately delivered application-definition tool rather than the Roslyn analyzer release ledger.
 

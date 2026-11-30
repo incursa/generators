@@ -35,6 +35,26 @@ internal static class Program
             throw new InvalidOperationException("Type conversion failed.");
         }
 
+
+        if (Unsafe.SizeOf<AtomicOrderId>() != 4 || !default(AtomicOrderId).IsDefined || default(AtomicOrderId).Value != 0)
+        {
+            throw new InvalidOperationException("Atomic storage-default representation is incorrect.");
+        }
+
+        var orderId = AtomicOrderId.Create(42);
+        var orderJson = JsonSerializer.Serialize(orderId);
+        if (!string.Equals(orderJson, "42", StringComparison.Ordinal) || JsonSerializer.Deserialize<AtomicOrderId>(orderJson) != orderId)
+        {
+            throw new InvalidOperationException("Atomic scalar identity did not round-trip.");
+        }
+
+        var atomicMap = new Dictionary<AtomicOrderId, string> { [orderId] = "ok" };
+        var atomicMapJson = JsonSerializer.Serialize(atomicMap);
+        if (!string.Equals(JsonSerializer.Deserialize<Dictionary<AtomicOrderId, string>>(atomicMapJson)![orderId], "ok", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Atomic property-name identity did not round-trip.");
+        }
+
         Console.WriteLine("Package-only BCL consumer passed.");
     }
 }
