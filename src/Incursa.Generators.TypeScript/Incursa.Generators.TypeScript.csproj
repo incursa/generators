@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <Description>Deterministic TypeScript declarations and dependency-free JavaScript runtime backend for Incursa Generator v2.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Incursa.Generators.Engine\Incursa.Generators.Engine.csproj" />
+    <PackageReference Include="System.Text.Json" Version="10.0.0" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

@@ -2,6 +2,7 @@ namespace Incursa.Generators.Tool.Console;
 
 using Incursa.Generators;
 using Incursa.Generators.Engine;
+using Incursa.Generators.TypeScript;
 
 #pragma warning disable MA0051 // The bounded command parser intentionally keeps its complete option policy together.
 
@@ -51,7 +52,13 @@ public static class PortableDefinitionCommandRunner
             return 1;
         }
 
-        var engine = new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), new CSharpPortableBackend());
+        IGenerationBackend<SemanticIrModel> backend = command.Backend switch
+        {
+            "csharp" => new CSharpPortableBackend(),
+            "typescript-javascript" => new TypeScriptJavaScriptBackend(),
+            _ => throw new InvalidOperationException($"Unsupported backend '{command.Backend}'."),
+        };
+        var engine = new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), backend);
         var result = engine.Generate(new GenerationRequest(batch, IncludedLogicalPaths: command.Includes.Count == 0 ? null : command.Includes), cancellationToken);
         WriteDiagnostics(result.Diagnostics, stdout, stderr);
         if (!result.Success) return 1;
@@ -206,6 +213,10 @@ public static class PortableDefinitionCommandRunner
                     if (!Read(args, ref index, out var include)) { error = "Option '--include' requires a logical path value."; return false; }
                     command.Includes.Add(Normalize(include!));
                     break;
+                case "--backend":
+                    if (!Read(args, ref index, out var backend)) { error = "Option '--backend' requires a backend value."; return false; }
+                    command = command with { Backend = backend!.ToLowerInvariant(), BackendSpecified = true };
+                    break;
                 default:
                     error = $"Unknown option '{args[index]}'.";
                     return false;
@@ -222,10 +233,11 @@ public static class PortableDefinitionCommandRunner
             if (string.IsNullOrWhiteSpace(command.OutputPath)) { error = "Option '--output' is required for generate."; return false; }
             if (command.Write == command.Check) { error = "Generate requires exactly one of '--write' or '--check'."; return false; }
             if (command.Force) { error = "Option '--force' is only valid with migrate."; return false; }
+            if (command.Backend is not ("csharp" or "typescript-javascript")) { error = "Option '--backend' must be 'csharp' or 'typescript-javascript'."; return false; }
         }
-        else if (command.OutputPath is not null || command.Force || command.Write || command.Check || command.Includes.Count > 0)
+        else if (command.OutputPath is not null || command.Force || command.Write || command.Check || command.Includes.Count > 0 || command.BackendSpecified)
         {
-            error = "Options '--output' and '--force' are only valid with migrate.";
+            error = "Options '--output', '--force', '--write', '--check', '--include', and '--backend' are not valid with this command.";
             return false;
         }
 
@@ -248,7 +260,9 @@ public static class PortableDefinitionCommandRunner
         string? OutputPath = null,
         bool Force = false,
         bool Write = false,
-        bool Check = false)
+        bool Check = false,
+        string Backend = "csharp",
+        bool BackendSpecified = false)
     {
         public List<string> Includes { get; } = [];
     }

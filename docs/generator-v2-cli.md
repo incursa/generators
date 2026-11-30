@@ -8,12 +8,14 @@
 incursa-appdefs validate --input <file-or-directory>
 incursa-appdefs explain --input <file-or-directory>
 incursa-appdefs migrate --input <legacy-file> --output <v2-file> [--force]
-incursa-appdefs generate --input <file-or-directory> --output <directory> (--write | --check) [--include <logical-path>]...
+incursa-appdefs generate --input <file-or-directory> --output <directory> (--write | --check) [--backend <csharp|typescript-javascript>] [--include <logical-path>]...
 ```
 
 Portable directory discovery is recursive and includes only `*.catalog.json`, `*.atomic.json`, and `*.composite.json`. Paths are normalized and sorted before parsing. `validate` runs the same `SemanticIrFrontend` used by build-time generation, so diagnostic IDs, JSON pointers, line/column locations, normalization, reference checks, and semantic rules do not diverge. It prints deterministic input and semantic hashes after success.
 
 Portable materialization and drift checking are documented in [Generator v2 materialized C#](generator-v2-materialization.md).
+
+`generate` defaults to the compatible `csharp` backend. `--backend typescript-javascript` emits dependency-free ES2022 `.g.mjs` modules and matching `.g.d.mts` declarations from the same semantic IR. Its lowering and precision contract is documented in [Generator v2 TypeScript and JavaScript](generator-v2-typescript-javascript.md).
 
 `explain` validates first, then reports each definition's family, schema/IR version, resolved capability profile, and sorted capability settings. It does not emit application source.
 

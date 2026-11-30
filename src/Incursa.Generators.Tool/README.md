@@ -37,6 +37,7 @@ Ownership and cleanup:
 - portable validation uses the same semantic IR pipeline and source diagnostics as build-time generation
 - migration never overwrites differing output without `--force` and refuses legacy behavior it cannot preserve safely
 - portable materialization and Roslyn generation share the runtime-light C# backend
+- `--backend typescript-javascript` materializes dependency-free ES2022 modules and matching `.g.d.mts` declarations from the shared semantic IR
 - portable manifests pin selection, versions, and hashes without timestamps or machine paths
 
 Exit codes are `0` for success/help, `1` for command or validation failure, and `2` for invalid arguments. See `docs/generator-v2-cli.md` in the repository for the migration matrix and compatibility boundaries.

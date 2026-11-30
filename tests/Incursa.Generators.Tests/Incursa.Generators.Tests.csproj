@@ -21,6 +21,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Incursa.Generators.Engine\Incursa.Generators.Engine.csproj" />
+    <ProjectReference Include="..\..\src\Incursa.Generators.TypeScript\Incursa.Generators.TypeScript.csproj" />
     <ProjectReference Include="..\..\src\Incursa.Generators\Incursa.Generators.csproj" />
   </ItemGroup>
 </Project>

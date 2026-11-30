@@ -19,12 +19,13 @@
     <RepositoryUrl>https://github.com/incursa/generators</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>nuget_logo.png</PackageIcon>
-    <PackageReleaseNotes>Adds portable Generator v2 validation, migration, deterministic C# materialization, selective generation, and drift checking while preserving app-definition modes.</PackageReleaseNotes>
+    <PackageReleaseNotes>Adds portable Generator v2 validation, migration, deterministic C# and TypeScript/JavaScript materialization, selective generation, and drift checking while preserving app-definition modes.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Incursa.Generators.Engine\Incursa.Generators.Engine.csproj" />
     <ProjectReference Include="..\Incursa.Generators.CSharp\Incursa.Generators.CSharp.csproj" />
+    <ProjectReference Include="..\Incursa.Generators.TypeScript\Incursa.Generators.TypeScript.csproj" />
     <ProjectReference Include="..\Incursa.Generators.AppDefinitions\Incursa.Generators.AppDefinitions.csproj" />
     <None Include="..\..\assets\nuget_logo.png" Link="nuget_logo.png">
       <PackagePath>\</PackagePath>
