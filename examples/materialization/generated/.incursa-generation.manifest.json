@@ -7,7 +7,7 @@
   "BackendVersion": "2.0",
   "InputHash": "6ebf36fa690d2d354b0311e2422ba8e7313569164ff39205bcd732cc9136bae6",
   "SemanticHash": "e97ed5f09e97abd8ba136453161db4a38de05b80cb832becd0f422aaf5731c01",
-  "OutputHash": "ada3c0cdcb419df384df546004cc312644aaa99bb278d4c0fe7e0196e40b588a",
+  "OutputHash": "04908853ff9a2142bac87ca9dfd8ed2c322a7fe00cb64bdfe31d9d8eadf3540a",
   "SelectedScope": [
     "AreaValue.atomic.json",
     "BooleanFlag.atomic.json",
@@ -135,55 +135,55 @@
     {
       "Path": "Examples/AreaValue.atomic.g.cs",
       "Kind": "source",
-      "ContentHash": "b7f9bb2bd5e5f74181b58315ac52fd077761e7a04c21f60bb1b8fe25f2b64097",
+      "ContentHash": "2967a1f2dbfa3c6fce10d1a8451d0d81047f4e82b0b380021831f795aaf8074f",
       "DefinitionId": "Examples.AreaValue"
     },
     {
       "Path": "Examples/BooleanFlag.atomic.g.cs",
       "Kind": "source",
-      "ContentHash": "e068ce3a4531a3510636ecd049721ee1af6fdd6f58bd1a33f9679803556d29b6",
+      "ContentHash": "ce46a694c87e744cbf2f281519accdfa13b13c5c7779f8ec0012be033f1a26d2",
       "DefinitionId": "Examples.BooleanFlag"
     },
     {
       "Path": "Examples/DurationValue.atomic.g.cs",
       "Kind": "source",
-      "ContentHash": "1565924a34098d31aac7094f77c6289e65440d314035c96132568aa8641149ca",
+      "ContentHash": "95a60525b3a9693c126a2589cc69e9def347c3df22505756541358001312b320",
       "DefinitionId": "Examples.DurationValue"
     },
     {
       "Path": "Examples/GuidToken.atomic.g.cs",
       "Kind": "source",
-      "ContentHash": "e08b6d2fd7ebb862c1d3bf6a4d2a71d54d877232fa6da294af52233167e32b9c",
+      "ContentHash": "6ffe6c83765337c064cceea9b6ba8c76e28cba089cd67fe6113bba339ba0bd7e",
       "DefinitionId": "Examples.GuidToken"
     },
     {
       "Path": "Examples/IntegerSequence.atomic.g.cs",
       "Kind": "source",
-      "ContentHash": "709ffa2b391a720798b1cba8e5236e6db35fd6456ff86a77a60da1fddf82508f",
+      "ContentHash": "832bef57b49cd2cd5e057ad0e94fdeca10b1c615ed32b243610926dbfa49805f",
       "DefinitionId": "Examples.IntegerSequence"
     },
     {
       "Path": "Examples/LengthValue.atomic.g.cs",
       "Kind": "source",
-      "ContentHash": "ed0947d0079065e5aa47213020b5c5b2fc2e23828eb9176d5df50db35d328813",
+      "ContentHash": "48f7942edb6f24e8738021c0eb9733449c1332c6a2db10ced00fa58d40045f39",
       "DefinitionId": "Examples.LengthValue"
     },
     {
       "Path": "Examples/PortableCode.catalog.g.cs",
       "Kind": "source",
-      "ContentHash": "86bde10cc91f73033d304af9fff6414ebe464161f9c9ef6a8d987a1fe02b2dd6",
+      "ContentHash": "09be1e60b1a7a699561339a3f47864b2ecf89ab1a29c58b7db6e19e9e53f34e7",
       "DefinitionId": "Examples.PortableCode"
     },
     {
       "Path": "Examples/PortablePair.composite.g.cs",
       "Kind": "source",
-      "ContentHash": "be888b847a2bfdd6284dbd46a67fa15577c529ab1a97732a0dbd825920127c0b",
+      "ContentHash": "efd5d90d63e5b0c45f1081a10764132826a4fce84e7d507d519ba6125dcc3af7",
       "DefinitionId": "Examples.PortablePair"
     },
     {
       "Path": "Examples/PortableValue.atomic.g.cs",
       "Kind": "source",
-      "ContentHash": "3d2a9796980bf306671d44d6b628916434566bc5ad4ec690a7028a354dae2ded",
+      "ContentHash": "7e871bf492edc6597dac1ee8d213c0042ac5441b0c9e7040936f5394d64759b7",
       "DefinitionId": "Examples.PortableValue"
     }
   ]

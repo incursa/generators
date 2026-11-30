@@ -174,6 +174,7 @@ internal static class CSharpAtomicValueEmitter
             interfaces.Add("global::System.IComparable");
         }
 
+        builder.AppendLine("[global::System.CodeDom.Compiler.GeneratedCode(\"Incursa.Generators\", \"2.0\")]");
         builder.Append("public readonly partial struct ").Append(name.TypeName);
         if (interfaces.Count > 0) builder.Append(" : ").Append(string.Join(", ", interfaces));
         builder.AppendLine().AppendLine("{");

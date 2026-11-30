@@ -56,6 +56,7 @@
         <None Include="$(OutputPath)\$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\Incursa.Generators.Engine\bin\$(Configuration)\netstandard2.0\Incursa.Generators.Engine.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\Incursa.Generators.CSharp\bin\$(Configuration)\netstandard2.0\Incursa.Generators.CSharp.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="..\Incursa.Generators.CodeFixes\bin\$(Configuration)\netstandard2.0\Incursa.Generators.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\..\assets\nuget_logo.png" Link="nuget_logo.png">
           <PackagePath>\</PackagePath>
           <Pack>True</Pack>
@@ -100,5 +101,9 @@
 		<!-- Empty file is fine -->
 		<WriteLinesToFile File="$(IntermediateOutputPath)contentStub\_._" Lines="" Overwrite="true" />
 	</Target>
+
+    <Target Name="BuildCodeFixesForPack" BeforeTargets="Pack" Condition="'$(NoBuild)' != 'true'">
+        <MSBuild Projects="..\Incursa.Generators.CodeFixes\Incursa.Generators.CodeFixes.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
+    </Target>
 
 </Project>

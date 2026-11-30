@@ -3,11 +3,12 @@
 // Definition: Examples.AreaValue; Source: AreaValue.atomic.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: atomic.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: d8baa24beb2fd1a83db62501754c148b3d153e43f68628391eee0ad31f638bc8
+// Payload-SHA256: 86bd0f306a6b45822fa0b16ceab3682bfd6d06a93c3ef73ca2a5af505ac59e79
 #nullable enable
 namespace Examples;
 
 [global::System.Text.Json.Serialization.JsonConverter(typeof(AreaValueJsonConverter))]
+[global::System.CodeDom.Compiler.GeneratedCode("Incursa.Generators", "2.0")]
 public readonly partial struct AreaValue : global::System.IEquatable<AreaValue>, global::System.IComparable<AreaValue>, global::System.IComparable
 {
     private readonly decimal value;

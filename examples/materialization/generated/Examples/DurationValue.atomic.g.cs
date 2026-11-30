@@ -3,11 +3,12 @@
 // Definition: Examples.DurationValue; Source: DurationValue.atomic.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: atomic.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: 298d04451b6524c879a72cf2f24266fa67a3d4c2f56f862cfd91f7416a3b25ca
+// Payload-SHA256: 684e459f41ea8b31d0562d7aa3d54c79908fe1bad8ef8ac85ef8f08a46fb5912
 #nullable enable
 namespace Examples;
 
 [global::System.Text.Json.Serialization.JsonConverter(typeof(DurationValueJsonConverter))]
+[global::System.CodeDom.Compiler.GeneratedCode("Incursa.Generators", "2.0")]
 public readonly partial struct DurationValue : global::System.IEquatable<DurationValue>, global::System.IComparable<DurationValue>, global::System.IComparable
 {
     private readonly global::System.TimeSpan value;

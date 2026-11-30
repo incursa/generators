@@ -3,11 +3,12 @@
 // Definition: Examples.BooleanFlag; Source: BooleanFlag.atomic.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: atomic.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: df8dfef0b615704c2162780b475f0b97988c0fc4c4c2ede405c2d227a1149b92
+// Payload-SHA256: 1fdfe1619aae2b37b6a7740ee0bd41f3ca729092678fa378647eb9bd469d2ea2
 #nullable enable
 namespace Examples;
 
 [global::System.Text.Json.Serialization.JsonConverter(typeof(BooleanFlagJsonConverter))]
+[global::System.CodeDom.Compiler.GeneratedCode("Incursa.Generators", "2.0")]
 public readonly partial struct BooleanFlag : global::System.IEquatable<BooleanFlag>, global::System.IComparable<BooleanFlag>, global::System.IComparable
 {
     private readonly bool value;

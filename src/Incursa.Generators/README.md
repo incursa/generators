@@ -59,6 +59,8 @@ Portable atomic definition:
 
 ## Configuration
 
+The package also reports `IGV1001`–`IGV1006` for statically detectable generated-value misuse, including invalid defaults, direct construction, unsafe implicit conversions, incomplete catalog switches, missing `partial`, and simple v1 parsing calls. Compatible IDEs offer semantics-preserving fixes for catalog switches, missing `partial`, and simple parsing-call migration. Configure severities with normal `dotnet_diagnostic.<ID>.severity` editorconfig entries.
+
 Optional custom header for generated code:
 
 ```xml

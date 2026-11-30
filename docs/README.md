@@ -68,6 +68,8 @@ See [Generator v2 TypeScript and JavaScript](generator-v2-typescript-javascript.
 
 See [Generator v2 cross-backend conformance](generator-v2-cross-backend-conformance.md) for the backend-neutral oracle, executable C#/JavaScript comparison, deterministic golden artifacts, and future-backend admission contract.
 
+See [Generator v2 analyzers and code fixes](guides/analyzers-and-code-fixes.md) for consumer misuse diagnostics, safe automated repairs, severity configuration, and suppression guidance.
+
 See [ReferenceData-readiness fixtures](reference-data-readiness-fixtures.md) for the synthetic cross-delivery proving slice and its explicit numeric-transform capability boundary.
 
 See [quantity dimensions and semantic kinds](architecture/generator-v2-quantity-semantics.md) for language-neutral dimensional contracts, directional kind compatibility, and the ReferenceData ownership boundary.

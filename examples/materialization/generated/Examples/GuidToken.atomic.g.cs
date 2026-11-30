@@ -3,11 +3,12 @@
 // Definition: Examples.GuidToken; Source: GuidToken.atomic.json
 // Engine: 2.0; Schema: 2.0; IR: 2.0
 // Profile: atomic.standard@2.0; Backend: csharp.portable@2.0
-// Payload-SHA256: 0a14bbd2463eef941f4af286b606b2ed99c6727160660230ad7628685ac6c8ba
+// Payload-SHA256: 814adade06fe984b0ad5272d2ae5522b2078e469d1ea9bef5a4e461c9190bebe
 #nullable enable
 namespace Examples;
 
 [global::System.Text.Json.Serialization.JsonConverter(typeof(GuidTokenJsonConverter))]
+[global::System.CodeDom.Compiler.GeneratedCode("Incursa.Generators", "2.0")]
 public readonly partial struct GuidToken : global::System.IEquatable<GuidToken>, global::System.IComparable<GuidToken>, global::System.IComparable
 {
     private readonly global::System.Guid value;
