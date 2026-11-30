@@ -11,6 +11,7 @@
     "id": { "$ref": "common.schema.json#/$defs/identifier" },
     "openness": { "enum": ["closed", "open"], "default": "closed" },
     "defaultBehavior": { "enum": ["invalid", "firstDeclared", "explicit"], "default": "invalid" },
+    "capabilityProfile": { "$ref": "common.schema.json#/$defs/capabilityProfile" },
     "parsing": { "type": "object", "additionalProperties": false, "properties": { "comparison": { "enum": ["ordinal", "ordinalIgnoreCase"] }, "trim": { "type": "boolean" } } },
     "metadata": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": false, "required": ["type"], "properties": { "type": { "$ref": "common.schema.json#/$defs/semanticType" }, "required": { "type": "boolean" } } } },
     "values": {
@@ -28,7 +29,6 @@
           "sources": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/sourceReference" } }
         }
       }
-    },
-    "profiles": { "type": "array", "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/identifier" } }
+    }
   }
 }

@@ -36,6 +36,48 @@
         }
       ]
     },
+    "capabilityProfile": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "enum": ["catalog.standard", "atomic.standard", "composite.standard"] },
+        "version": { "const": "2.0" },
+        "overrides": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "validation": { "type": "boolean" },
+            "normalization": { "type": "boolean" },
+            "factories.create": { "type": "boolean" },
+            "factories.tryCreate": { "type": "boolean" },
+            "parsing.parse": { "type": "boolean" },
+            "parsing.tryParse": { "type": "boolean" },
+            "formatting.canonical": { "type": "boolean" },
+            "formatting.span": { "type": "boolean" },
+            "conversions.fromStorage": { "enum": ["none", "explicit", "implicit"] },
+            "conversions.toStorage": { "enum": ["none", "explicit", "implicit"] },
+            "operators.equality": { "type": "boolean" },
+            "operators.ordering": { "type": "boolean" },
+            "operators.arithmetic": { "type": "boolean" },
+            "operators.checkedArithmetic": { "type": "boolean" },
+            "operators.genericMath": { "type": "boolean" },
+            "serialization.scalar": { "type": "boolean" },
+            "serialization.propertyNames": { "type": "boolean" },
+            "integrations.typeConverter": { "type": "boolean" },
+            "integrations.json": { "type": "boolean" },
+            "integrations.entityFramework": { "type": "boolean" },
+            "numeric.fidelity": { "enum": ["storage", "exact", "approximate"] },
+            "numeric.overflow": { "enum": ["checked", "saturating", "backendDefault"] },
+            "numeric.rounding": { "enum": ["none", "toEven", "awayFromZero", "towardZero", "floor", "ceiling"] },
+            "transforms.fixed": { "type": "boolean" },
+            "transforms.affine": { "type": "boolean" },
+            "transforms.external": { "type": "boolean" },
+            "metadata.authorityIdentities": { "type": "boolean" },
+            "metadata.deprecationHistory": { "type": "boolean" },
+            "metadata.provenance": { "type": "boolean" }
+          }
+        }
+      }
+    },
     "exactNumber": {
       "oneOf": [
         { "type": "object", "additionalProperties": false, "required": ["kind", "value"], "properties": { "kind": { "const": "integer" }, "value": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" } } },

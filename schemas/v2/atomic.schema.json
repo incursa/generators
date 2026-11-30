@@ -11,9 +11,9 @@
     "id": { "$ref": "common.schema.json#/$defs/identifier" },
     "storage": { "$ref": "common.schema.json#/$defs/semanticType" },
     "defaultBehavior": { "enum": ["invalid", "storageDefault", "explicit"], "default": "invalid" },
+    "capabilityProfile": { "$ref": "common.schema.json#/$defs/capabilityProfile" },
     "normalization": { "type": "array", "items": { "enum": ["trim", "upperInvariant", "lowerInvariant", "unicodeNfc", "reduceRational", "canonicalDecimal"] } },
     "validation": { "type": "object", "additionalProperties": false, "properties": { "minimum": { "$ref": "common.schema.json#/$defs/exactNumber" }, "maximum": { "$ref": "common.schema.json#/$defs/exactNumber" }, "minLength": { "type": "integer", "minimum": 0 }, "maxLength": { "type": "integer", "minimum": 0 }, "pattern": { "type": "string" } } },
-    "profiles": { "type": "array", "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/identifier" } },
     "sources": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/sourceReference" } }
   }
 }

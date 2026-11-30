@@ -10,12 +10,14 @@ JSON is the canonical external format. Version 2.0 separates portable semantics 
 
 Every definition declares `schemaVersion: "2.0"` and a `family`. Schema IDs are canonical HTTPS identifiers under `https://schemas.incursa.com/generator/v2/` and references are relative so validation works offline from a pinned checkout.
 
+Portable behavior is selected through the versioned `capabilityProfile` object. The family defaults are `catalog.standard`, `atomic.standard`, and `composite.standard`, all at profile version `2.0`. Omitting the object selects the matching standard profile. Overrides use the bounded keys and values in `common.schema.json`; unknown keys are rejected rather than being forwarded as backend code or options. The provisional unversioned `profiles` array is rejected and is not silently reinterpreted. See `docs/architecture/generator-v2-capability-profiles.md` for defaults, prerequisites, construction/parsing contracts, and the backend negotiation boundary.
+
 Canonical family files use explicit discovery suffixes: `.catalog.json`, `.atomic.json`, and `.composite.json`. The declared family and suffix must agree. The shared JSON frontend rejects duplicate object keys, comments, trailing commas, unsupported schema versions, target-language keys, and duplicate definition IDs across authoring inputs before semantic lowering.
 
 The existing unversioned schemas and suffixes remain legacy inputs. They are not silently interpreted as v2. Future shared parsers must report unversioned inputs as legacy migration candidates and reject unsupported future major versions with a source-mapped diagnostic.
 
 Canonical definitions must not contain namespaces, CLR types, C# attributes, Roslyn symbols, executable expressions, imports, or target-language member names. YAML is not a canonical format and is not supported by this schema release; an optional YAML frontend may be added only if it normalizes deterministically to these JSON semantics.
 
-See `docs/architecture/generator-v2-authoring-frontends.md` for frontend precedence, optional C# authoring boundaries, offline input rules, and the decision not to support YAML in v2.
+See `docs/architecture/generator-v2-authoring-frontends.md` for frontend precedence, optional C# authoring boundaries, offline input rules, and the decision not to support YAML in v2. All frontends resolve the identical capability-profile contract.
 
 Exact numbers use strings for digits so a JSON parser cannot lose precision. Backend profiles declare representation limits. Unsupported precision or transforms are diagnostics, never implicit rounding or truncation.
