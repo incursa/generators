@@ -69,6 +69,8 @@ Semantic diagnostics:
 | `GENV2316` | Transform coefficients, exactness, direction, or inversion semantics are incompatible. |
 | `GENV2317` | A transform target does not resolve in the compilation. |
 | `GENV2318` | A transform source or target is not a numeric atomic definition. |
+| `GENV2319` | Catalog metadata is missing, unknown, or incompatible with its declared semantic type. |
+| `GENV2320` | Catalog storage or a member identity is incompatible with the bounded catalog identity contract. |
 
 Backend negotiation diagnostics:
 

@@ -51,6 +51,16 @@ public sealed class SemanticIrCompilerTests
     }
 
     [Fact]
+    public void Nullable_primitive_metadata_is_preserved_in_canonical_ir()
+    {
+        const string json = "{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Example.Code\",\"metadata\":{\"note\":{\"type\":{\"primitive\":\"string\",\"nullable\":true}}},\"values\":{\"A\":{\"identity\":\"A\"}}}";
+
+        var document = Parse(new DefinitionBatch([new DefinitionInput("code.catalog.json", json)])).Document.ShouldNotBeNull();
+
+        document.Value.CanonicalRepresentation.ShouldContain("\"type\":{\"primitive\":\"string\",\"nullable\":true}");
+    }
+
+    [Fact]
     public void Repeated_compilation_has_stable_ir_equality_and_hashes()
     {
         var first = Parse(RepresentativeDefinitions()).Document.ShouldNotBeNull().Value;
@@ -235,6 +245,7 @@ public sealed class SemanticIrCompilerTests
         {
             var mappings = new List<KeyValuePair<SemanticPrimitiveKind, string>>
             {
+                new(SemanticPrimitiveKind.String, "string"),
                 new(SemanticPrimitiveKind.Int32, "integer"),
             };
             if (includeDecimal) mappings.Add(new KeyValuePair<SemanticPrimitiveKind, string>(SemanticPrimitiveKind.Decimal, "decimal"));

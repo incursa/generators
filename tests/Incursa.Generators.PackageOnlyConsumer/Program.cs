@@ -55,6 +55,23 @@ internal static class Program
             throw new InvalidOperationException("Atomic property-name identity did not round-trip.");
         }
 
+        if (Unsafe.SizeOf<PortableCatalog>() != 4 || default(PortableCatalog).IsDefined)
+        {
+            throw new InvalidOperationException("Portable catalog representation is incorrect.");
+        }
+
+        if (PortableCatalog.Parse(" a ") != PortableCatalog.Primary || PortableCatalog.Primary.Rank != 1 || !PortableCatalog.Primary.Standard)
+        {
+            throw new InvalidOperationException("Portable catalog parsing or static metadata is incorrect.");
+        }
+
+        var portableJson = JsonSerializer.Serialize(PortableCatalog.Custom);
+        if (!string.Equals(portableJson, "\"example:CUSTOM\"", StringComparison.Ordinal)
+            || JsonSerializer.Deserialize<PortableCatalog>(portableJson) != PortableCatalog.Custom)
+        {
+            throw new InvalidOperationException("Portable catalog identity did not round-trip.");
+        }
+
         Console.WriteLine("Package-only BCL consumer passed.");
     }
 }

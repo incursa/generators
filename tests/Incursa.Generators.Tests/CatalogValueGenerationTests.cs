@@ -1,0 +1,188 @@
+namespace Incursa.Generators.Tests;
+
+using System.Reflection;
+using Incursa.Generators.Engine;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
+using Shouldly;
+
+public sealed class CatalogValueGenerationTests
+{
+    [Fact]
+    public void String_catalog_is_compact_and_metadata_is_static_and_complete()
+    {
+        const string definition = """
+            {
+              "schemaVersion":"2.0", "family":"catalog", "id":"Fixtures.Catalog.Code",
+              "capabilityProfile":{"name":"catalog.standard","version":"2.0","overrides":{"integrations.typeConverter":true}},
+              "storage":"string", "defaultBehavior":"invalid",
+              "parsing":{"comparison":"ordinalIgnoreCase","trim":true},
+              "metadata":{
+                "number":{"type":"int32","required":true},
+                "digits":{"type":"uint8","required":true},
+                "standard":{"type":"boolean","required":true},
+                "ratio":{"type":"decimal","required":true},
+                "note":{"type":{"primitive":"string","nullable":true}}
+              },
+              "values":{
+                "Alpha":{"identity":"A","display":"Alpha","aliases":["ALPHA"],"properties":{"number":10,"digits":2,"standard":true,"ratio":1.25,"note":"first"}},
+                "Custom":{"identity":"example:CUSTOM","properties":{"number":0,"digits":4,"standard":false,"ratio":0.125,"note":null}}
+              }
+            }
+            """;
+        const string extension = """
+            namespace Fixtures.Catalog;
+            public readonly partial struct Code { public bool IsCustom => this == Custom; }
+            """;
+        const string probe = """
+            namespace Fixtures.Catalog;
+            public static class Probe
+            {
+                public static void Run()
+                {
+                    if (System.Runtime.CompilerServices.Unsafe.SizeOf<Code>() != 4) throw new System.Exception("layout");
+                    if (default(Code).IsDefined) throw new System.Exception("default");
+                    try { _ = default(Code).Value; throw new System.Exception("invalid access"); } catch (System.InvalidOperationException) { }
+                    if (Code.AllValues.Count != 2 || Code.Alpha == Code.Custom) throw new System.Exception("members");
+                    if (!Code.TryParse(" alpha ", out var alpha) || alpha != Code.Alpha) throw new System.Exception("alias");
+                    if (alpha.Value != "A" || alpha.Number != 10 || alpha.Digits != 2 || !alpha.Standard || alpha.Ratio != 1.25m || alpha.Note != "first") throw new System.Exception("metadata");
+                    if (!Code.Custom.IsCustom || Code.Custom.Note is not null || Code.Custom.ToString() != "example:CUSTOM") throw new System.Exception("custom");
+                    var json = System.Text.Json.JsonSerializer.Serialize(Code.Custom);
+                    if (json != "\"example:CUSTOM\"" || System.Text.Json.JsonSerializer.Deserialize<Code>(json) != Code.Custom) throw new System.Exception("json");
+                    var map = new System.Collections.Generic.Dictionary<Code,int>{{Code.Alpha,1}};
+                    if (System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<Code,int>>(System.Text.Json.JsonSerializer.Serialize(map))![Code.Alpha] != 1) throw new System.Exception("json key");
+                    if (typeof(Code).GetCustomAttributes(typeof(System.ComponentModel.TypeConverterAttribute), false).Length != 1) throw new System.Exception("converter attribute");
+                    var converter = new CodeTypeConverter();
+                    if (!Equals(converter.ConvertFromInvariantString("A"), Code.Alpha) || converter.ConvertToInvariantString(Code.Custom) != "example:CUSTOM") throw new System.Exception("converter");
+                    try { _ = System.Text.Json.JsonSerializer.Serialize(default(Code)); throw new System.Exception("invalid json"); } catch (System.InvalidOperationException) { }
+                }
+            }
+            """;
+
+        var generated = Generate(("code.catalog.json", definition));
+        generated.ShouldContain("[global::System.ComponentModel.TypeConverter");
+        generated.ShouldNotContain("private readonly string");
+        generated.ShouldContain("private readonly int index");
+        CompileAndInvoke(generated, extension, probe, "Fixtures.Catalog.Probe");
+    }
+
+    [Fact]
+    public void Numeric_catalog_uses_exact_integral_identity_and_stays_four_bytes()
+    {
+        const string definition = """
+            {"schemaVersion":"2.0","family":"catalog","id":"Fixtures.Catalog.Status","storage":"uint64",
+             "metadata":{"label":{"type":"string","required":true}},
+             "values":{"None":{"identity":0,"properties":{"label":"None"}},"Large":{"identity":18446744073709551615,"properties":{"label":"Large"}}}}
+            """;
+        const string probe = """
+            namespace Fixtures.Catalog;
+            public static class NumericProbe
+            {
+                public static void Run()
+                {
+                    if (System.Runtime.CompilerServices.Unsafe.SizeOf<Status>() != 4) throw new System.Exception("layout");
+                    if (default(Status).IsDefined || !Status.None.IsDefined || Status.None.Value != 0UL) throw new System.Exception("zero");
+                    if (Status.Parse("18446744073709551615") != Status.Large || Status.Large.Value != ulong.MaxValue) throw new System.Exception("exact");
+                    var json = System.Text.Json.JsonSerializer.Serialize(Status.Large);
+                    if (json != "18446744073709551615" || System.Text.Json.JsonSerializer.Deserialize<Status>(json) != Status.Large) throw new System.Exception("json");
+                }
+            }
+            """;
+        CompileAndInvoke(Generate(("status.catalog.json", definition)), probe, "Fixtures.Catalog.NumericProbe");
+    }
+
+    [Theory]
+    [InlineData("{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Bad\",\"metadata\":{\"rank\":{\"type\":\"int32\",\"required\":true}},\"values\":{\"A\":{\"identity\":\"A\"}}}", "/values/A/properties/rank")]
+    [InlineData("{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Bad\",\"metadata\":{\"rank\":{\"type\":\"int32\"}},\"values\":{\"A\":{\"identity\":\"A\",\"properties\":{\"other\":1}}}}", "/values/A/properties/other")]
+    [InlineData("{\"schemaVersion\":\"2.0\",\"family\":\"catalog\",\"id\":\"Fixtures.Bad\",\"metadata\":{\"rank\":{\"type\":\"int8\"}},\"values\":{\"A\":{\"identity\":\"A\",\"properties\":{\"rank\":128}}}}", "/values/A/properties/rank")]
+    public void Metadata_contract_failures_are_source_addressable(string definition, string pointer)
+    {
+        var result = Run(("bad.catalog.json", definition));
+        result.Success.ShouldBeFalse();
+        result.Diagnostics.Any(item => string.Equals(item.Id, "GENV2319", StringComparison.Ordinal)
+            && item.Location is not null
+            && string.Equals(item.Location.Pointer, pointer, StringComparison.Ordinal)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Catalog_generation_is_deterministic_and_source_generator_discovers_definition()
+    {
+        const string definition = """
+            {"schemaVersion":"2.0","family":"catalog","id":"Fixtures.Catalog.Driver","values":{"One":{"identity":"one"}}}
+            """;
+        var first = Run(("driver.catalog.json", definition));
+        var second = Run(("driver.catalog.json", definition));
+        first.OutputHash.ShouldBe(second.OutputHash);
+        first.Artifacts.Single().Content.ShouldBe(second.Artifacts.Single().Content);
+
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator).Select(static path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create("CatalogDriverProbe", references: references, options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            generators: [new CatalogValueSourceGenerator().AsSourceGenerator()],
+            additionalTexts: [new InMemoryAdditionalText("driver.catalog.json", definition)]);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var updated, out var diagnostics, TestContext.Current.CancellationToken);
+        diagnostics.ShouldBeEmpty();
+        driver.GetRunResult().Results.Single().GeneratedSources.ShouldHaveSingleItem();
+        updated.GetDiagnostics(TestContext.Current.CancellationToken).Where(static item => item.Severity == DiagnosticSeverity.Error).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Backend_rejects_metadata_decimal_that_exceeds_its_exact_precision()
+    {
+        const string definition = """
+            {"schemaVersion":"2.0","family":"catalog","id":"Fixtures.Catalog.Precision",
+             "metadata":{"factor":{"type":"decimal","required":true}},
+             "values":{"One":{"identity":"one","properties":{"factor":123456789012345678901234567890.123}}}}
+            """;
+        var result = Run(("precision.catalog.json", definition));
+        result.Success.ShouldBeFalse();
+        result.Diagnostics.Any(item => string.Equals(item.Id, "GENV2404", StringComparison.Ordinal)
+            && item.Location is not null
+            && string.Equals(item.Location.Pointer, "/values/One/properties/factor", StringComparison.Ordinal)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void CSharp_lowering_rejects_invalid_or_reserved_member_names()
+    {
+        const string definition = """
+            {"schemaVersion":"2.0","family":"catalog","id":"Fixtures.Catalog.BadNames",
+             "values":{"bad name":{"identity":"bad"},"Value":{"identity":"reserved"}}}
+            """;
+        var result = Run(("names.catalog.json", definition));
+        result.Success.ShouldBeFalse();
+        result.Diagnostics.Count(item => string.Equals(item.Id, "GENV2523", StringComparison.Ordinal)).ShouldBe(2);
+    }
+
+    private static string Generate(params (string Path, string Content)[] inputs)
+    {
+        var result = Run(inputs);
+        result.Diagnostics.ShouldBeEmpty();
+        result.Success.ShouldBeTrue();
+        return result.Artifacts.Single().Content;
+    }
+
+    private static GenerationResult Run(params (string Path, string Content)[] inputs) =>
+        new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), new CSharpCatalogValueBackend())
+            .Generate(new GenerationRequest(new DefinitionBatch(inputs.Select(static item => new DefinitionInput(item.Path, item.Content)))));
+
+    private static void CompileAndInvoke(string generated, params string[] sourcesAndType)
+    {
+        var typeName = sourcesAndType[^1];
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator).Select(static path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create("CatalogFixture_" + Guid.NewGuid().ToString("N"),
+            new[] { generated }.Concat(sourcesAndType.Take(sourcesAndType.Length - 1)).Select(static source => CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Latest))),
+            references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release));
+        using var stream = new MemoryStream();
+        var emit = compilation.Emit(stream);
+        emit.Success.ShouldBeTrue(string.Join(Environment.NewLine, emit.Diagnostics));
+        var assembly = Assembly.Load(stream.ToArray());
+        assembly.GetType(typeName, true)!.GetMethod("Run", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, null);
+    }
+
+    private sealed class InMemoryAdditionalText(string path, string content) : AdditionalText
+    {
+        public override string Path { get; } = path;
+        public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(content);
+    }
+}

@@ -277,7 +277,16 @@ internal static class SemanticIrCanonicalizer
 
         if (type.Primitive is not null)
         {
-            writer.WriteStringValue(PrimitiveName(type.Primitive.Value));
+            if (!type.Nullable)
+            {
+                writer.WriteStringValue(PrimitiveName(type.Primitive.Value));
+                return;
+            }
+
+            writer.WriteStartObject();
+            writer.WriteString("primitive", PrimitiveName(type.Primitive.Value));
+            writer.WriteBoolean("nullable", true);
+            writer.WriteEndObject();
             return;
         }
 

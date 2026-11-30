@@ -33,6 +33,14 @@
           "type": "object", "additionalProperties": false,
           "required": ["definition"],
           "properties": { "definition": { "$ref": "#/$defs/identifier" }, "nullable": { "type": "boolean", "default": false } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["primitive"],
+          "properties": {
+            "primitive": { "enum": ["string", "boolean", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "guid", "date", "time", "dateTime", "duration", "decimal", "bigInteger", "rational"] },
+            "nullable": { "type": "boolean", "default": false }
+          }
         }
       ]
     },

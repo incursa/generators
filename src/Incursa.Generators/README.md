@@ -12,6 +12,7 @@ It is designed for teams that want consistency, type safety, and low-boilerplate
 - Multi-value and generic-backed types
 - DTO and entity models
 - Generator v2 BCL-only atomic values
+- Generator v2 compact rich catalogs with static typed metadata
 
 ## Installation
 
@@ -26,7 +27,7 @@ It is designed for teams that want consistency, type safety, and low-boilerplate
 
 ## Quick Start
 
-1. Add definition files (for example `*.atomic.json`, `*.string.json`, `*.enum.json`, `*.dto.json`, `*.dto.xml`) to your project.
+1. Add definition files (for example `*.catalog.json`, `*.atomic.json`, `*.string.json`, `*.enum.json`, `*.dto.json`, `*.dto.xml`) to your project.
 2. Build your project.
 3. Use the generated `.g.cs` files as normal domain types.
 
