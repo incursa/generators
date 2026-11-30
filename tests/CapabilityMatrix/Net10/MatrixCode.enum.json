@@ -1,0 +1,11 @@
+{
+  "name": "MatrixCode",
+  "namespace": "Incursa.Generators.CapabilityMatrix.Net10",
+  "defaultBehavior": "invalid",
+  "values": {
+    "Alpha": {
+      "value": "ALPHA",
+      "display": "Alpha"
+    }
+  }
+}

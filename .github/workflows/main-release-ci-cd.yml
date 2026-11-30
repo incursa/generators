@@ -75,6 +75,33 @@ jobs:
           name: blocking-test-results
           path: TestResults/blocking/
 
+  capability-matrix:
+    name: Capability Matrix (${{ matrix.os }})
+    needs: smoke
+    if: needs.smoke.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up minimum .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Set up .NET 11 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Compile supported capability rows
+        shell: pwsh
+        run: ./scripts/test-generator-capability-matrix.ps1 -Configuration ${{ env.CONFIGURATION }}
+
   observational:
     name: Observational Lane
     needs: smoke
@@ -139,8 +166,8 @@ jobs:
 
   package:
     name: Package
-    needs: blocking
-    if: needs.blocking.result == 'success'
+    needs: [blocking, capability-matrix]
+    if: needs.blocking.result == 'success' && needs.capability-matrix.result == 'success'
     runs-on: ubuntu-latest
     outputs:
       release_group: ${{ steps.release.outputs.group }}
