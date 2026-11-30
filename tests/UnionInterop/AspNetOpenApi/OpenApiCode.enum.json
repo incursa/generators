@@ -1,0 +1,11 @@
+{
+  "name": "OpenApiCode",
+  "namespace": "Incursa.Generators.UnionInterop.AspNetOpenApi",
+  "defaultBehavior": "invalid",
+  "values": {
+    "Alpha": {
+      "value": "ALPHA",
+      "display": "Alpha"
+    }
+  }
+}
