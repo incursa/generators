@@ -121,6 +121,7 @@ public sealed class SemanticIrDefinition : IEquatable<SemanticIrDefinition>
         string id,
         PortableDefinitionFamily family,
         string defaultBehavior,
+        string? explicitDefaultValue,
         string openness,
         SemanticParsingPolicy parsing,
         SemanticTypeReference? storage,
@@ -139,6 +140,7 @@ public sealed class SemanticIrDefinition : IEquatable<SemanticIrDefinition>
         Id = id;
         Family = family;
         DefaultBehavior = defaultBehavior;
+        ExplicitDefaultValue = explicitDefaultValue;
         Openness = openness;
         Parsing = parsing;
         Storage = storage;
@@ -160,6 +162,8 @@ public sealed class SemanticIrDefinition : IEquatable<SemanticIrDefinition>
     public PortableDefinitionFamily Family { get; }
 
     public string DefaultBehavior { get; }
+
+    public string? ExplicitDefaultValue { get; }
 
     public string Openness { get; }
 

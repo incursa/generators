@@ -14,6 +14,7 @@ internal static class SemanticIrCanonicalizer
             writer.WritePropertyName("capabilities");
             writer.WriteRawValue(definition.Capabilities.ToCanonicalJson(), skipInputValidation: true);
             writer.WriteString("defaultBehavior", definition.DefaultBehavior);
+            if (definition.ExplicitDefaultValue is not null) writer.WriteString("defaultValue", definition.ExplicitDefaultValue);
             writer.WriteString("family", definition.Family.ToString().ToLowerInvariant());
             writer.WriteString("id", definition.Id);
             WriteMetadata(writer, definition.Metadata);

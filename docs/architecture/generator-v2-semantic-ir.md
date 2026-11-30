@@ -34,7 +34,7 @@ Canonical catalog identities and canonical composite encodings are persistence i
 - resolved validation, normalization, construction, parsing, formatting, conversion, operator, serialization, integration, and metadata capabilities;
 - portable primitive or generated-definition type references;
 - catalog metadata declarations, named members, canonical identities, aliases, authority-qualified identities, deprecation/replacement links, metadata values, and provenance;
-- atomic storage and validation rules; and
+- atomic storage, validation rules, and the optional canonical explicit-default value; and
 - ordered composite parts plus delimiter, escaping, version, and maximum-length intent.
 
 Reusable `SemanticExactNumber`, `SemanticNumericInterval`, and `SemanticTransform` contracts model arbitrary integers, exact decimals, reduced rationals, approximate values with explicit precision/error metadata, fixed/affine/external transforms, direction, exactness, overflow, rounding, inverse/composition permissions, and context requirements. Atomic transform declarations are validated as relationships between numeric generated definitions. See `generator-v2-exact-numbers-and-transforms.md`; these contracts do not introduce units or currencies as Generator concepts.

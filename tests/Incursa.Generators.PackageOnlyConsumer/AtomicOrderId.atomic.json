@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Incursa.Generators.PackageOnlyConsumer.AtomicOrderId",
+  "storage": "int32",
+  "defaultBehavior": "storageDefault",
+  "validation": {
+    "minimum": { "kind": "integer", "value": "0" }
+  }
+}

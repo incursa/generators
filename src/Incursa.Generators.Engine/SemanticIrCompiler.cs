@@ -47,7 +47,7 @@ public sealed class SemanticIrCompiler
         foreach (var property in document.Family switch
         {
             PortableDefinitionFamily.Catalog => new[] { "openness", "defaultBehavior", "parsing", "metadata", "values" },
-            PortableDefinitionFamily.Atomic => new[] { "storage", "defaultBehavior", "normalization", "validation", "transforms" },
+            PortableDefinitionFamily.Atomic => new[] { "storage", "defaultBehavior", "defaultValue", "normalization", "validation", "transforms" },
             PortableDefinitionFamily.Composite => new[] { "parts", "encoding" },
             _ => Array.Empty<string>(),
         }) known.Add(property);
@@ -75,6 +75,7 @@ public sealed class SemanticIrCompiler
         return Create(
             document,
             GetString(root, "defaultBehavior", "invalid"),
+            null,
             GetString(root, "openness", "closed"),
             parsing,
             storage: null,
@@ -101,11 +102,23 @@ public sealed class SemanticIrCompiler
         ValidateNormalization(document, storage, normalization, diagnostics);
         var validation = ParseValidation(document, root, diagnostics);
         var transforms = ParseTransforms(document, root, diagnostics);
+        var defaultBehavior = GetString(root, "defaultBehavior", "invalid");
+        var explicitDefaultValue = OptionalString(root, "defaultValue");
+        if (string.Equals(defaultBehavior, "explicit", StringComparison.Ordinal) && explicitDefaultValue is null)
+        {
+            Add(diagnostics, "GENV2302", "Atomic definitions with explicit default behavior require 'defaultValue'.", document, "/defaultValue");
+        }
+        else if (!string.Equals(defaultBehavior, "explicit", StringComparison.Ordinal) && explicitDefaultValue is not null)
+        {
+            Add(diagnostics, "GENV2301", "Atomic 'defaultValue' is permitted only when defaultBehavior is 'explicit'.", document, "/defaultValue");
+        }
+
         ValidateTransforms(document, transforms, diagnostics);
         if (ErrorCount(diagnostics) != initialErrors || storage is null) return null;
         return Create(
             document,
-            GetString(root, "defaultBehavior", "invalid"),
+            defaultBehavior,
+            explicitDefaultValue,
             openness: "closed",
             new SemanticParsingPolicy("ordinal", false),
             storage,
@@ -132,6 +145,7 @@ public sealed class SemanticIrCompiler
         return Create(
             document,
             defaultBehavior: "invalid",
+            explicitDefaultValue: null,
             openness: "closed",
             new SemanticParsingPolicy("ordinal", false),
             storage: null,
@@ -148,6 +162,7 @@ public sealed class SemanticIrCompiler
     private static SemanticIrDefinition Create(
         PortableDefinitionDocument document,
         string defaultBehavior,
+        string? explicitDefaultValue,
         string openness,
         SemanticParsingPolicy parsing,
         SemanticTypeReference? storage,
@@ -164,6 +179,7 @@ public sealed class SemanticIrCompiler
             document.Id,
             document.Family,
             defaultBehavior,
+            explicitDefaultValue,
             openness,
             parsing,
             storage,
@@ -182,6 +198,7 @@ public sealed class SemanticIrCompiler
             definition.Id,
             definition.Family,
             definition.DefaultBehavior,
+            definition.ExplicitDefaultValue,
             definition.Openness,
             definition.Parsing,
             definition.Storage,
