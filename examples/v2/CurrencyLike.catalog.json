@@ -5,9 +5,16 @@
   "id": "example.currency-like",
   "capabilityProfile": { "name": "catalog.standard", "version": "2.0" },
   "defaultBehavior": "invalid",
-  "metadata": { "minorUnit": { "type": "int32", "required": true } },
+  "storage": "string",
+  "parsing": { "comparison": "ordinalIgnoreCase", "trim": true },
+  "metadata": {
+    "numericCode": { "type": "int32", "required": true },
+    "minorUnit": { "type": "uint8", "required": true },
+    "standard": { "type": "boolean", "required": true },
+    "note": { "type": { "primitive": "string", "nullable": true } }
+  },
   "values": {
-    "USD": { "identity": "USD", "properties": { "minorUnit": 2 }, "authorityIdentities": [{ "authority": "example", "scheme": "alpha", "value": "USD" }] },
-    "Credits": { "identity": "example:CREDITS", "properties": { "minorUnit": 2 } }
+    "USD": { "identity": "USD", "properties": { "numericCode": 840, "minorUnit": 2, "standard": true, "note": null }, "authorityIdentities": [{ "authority": "example", "scheme": "alpha", "value": "USD" }] },
+    "Credits": { "identity": "example:CREDITS", "properties": { "numericCode": 0, "minorUnit": 2, "standard": false, "note": "consumer-owned" } }
   }
 }

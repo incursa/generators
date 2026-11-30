@@ -24,6 +24,7 @@ Implemented JSON generators in this repository:
 | Multi-value backed type | `*.multi.json` | `name`, `namespace` |
 | DTO/entity | `*.dto.json`, `*.entity.json` | `name`, `namespace` |
 | Generator v2 atomic value | `*.atomic.json` | `schemaVersion`, `family`, portable `id`, semantic `storage` |
+| Generator v2 rich catalog | `*.catalog.json` | `schemaVersion`, `family`, portable `id`, object-map `values`; optional identity `storage` and typed `metadata` |
 
 Notes:
 
@@ -44,11 +45,14 @@ Notes:
 - `**\*.dto.json`
 - `**\*.entity.json`
 - `**\*.atomic.json`
+- `**\*.catalog.json`
 - `**\_generate.xml`
 
 It also includes `**\*.fast.json`, but there is no matching JSON source generator for that suffix in this repository.
 
 See [Generator v2 atomic values](atomic-values.md) for the portable definition, supported BCL mappings, default semantics, generated API, and persistence rules.
+
+See [Generator v2 catalog values](catalog-values-v2.md) for string/integer identities, static typed metadata, compact layout, parsing, serialization, and persistence rules.
 
 See [Generated value semantics](value-semantics.md) for the legacy closed-catalog and open-value profiles, invalid/default behavior, conversion rules, and persistence identities shared by the current C# generators.
 

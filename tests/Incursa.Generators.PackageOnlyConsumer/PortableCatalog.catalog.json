@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "2.0",
+  "family": "catalog",
+  "id": "Incursa.Generators.PackageOnlyConsumer.PortableCatalog",
+  "defaultBehavior": "invalid",
+  "parsing": { "comparison": "ordinalIgnoreCase", "trim": true },
+  "metadata": {
+    "rank": { "type": "int32", "required": true },
+    "standard": { "type": "boolean", "required": true }
+  },
+  "values": {
+    "Primary": { "identity": "A", "properties": { "rank": 1, "standard": true } },
+    "Custom": { "identity": "example:CUSTOM", "properties": { "rank": 0, "standard": false } }
+  }
+}

@@ -129,6 +129,28 @@ public static class SemanticBackendNegotiator
 
     private static IEnumerable<ExactNumberUse> ExactNumbers(SemanticIrDefinition definition)
     {
+        var metadata = definition.Metadata.ToDictionary(static item => item.Name, StringComparer.Ordinal);
+        foreach (var member in definition.Members)
+        {
+            foreach (var property in member.Properties)
+            {
+                if (!metadata.TryGetValue(property.Key, out var field) || field.Type.Primitive != SemanticPrimitiveKind.Decimal || string.Equals(property.Value, "null", StringComparison.Ordinal)) continue;
+                var text = property.Value;
+                var negative = text.StartsWith("-", StringComparison.Ordinal);
+                if (negative) text = text.Substring(1);
+                var point = text.IndexOf('.');
+                var scale = point < 0 ? 0 : text.Length - point - 1;
+                var coefficient = point < 0 ? text : text.Remove(point, 1);
+                coefficient = coefficient.TrimStart('0');
+                if (coefficient.Length == 0) coefficient = "0";
+                if (negative && !string.Equals(coefficient, "0", StringComparison.Ordinal)) coefficient = "-" + coefficient;
+                yield return new ExactNumberUse(
+                    new SemanticExactNumber(SemanticExactNumberKind.Decimal, Coefficient: coefficient, Scale: scale),
+                    definition.Locations.Find($"/values/{EscapePointer(member.Name)}/properties/{EscapePointer(property.Key)}"),
+                    $"catalog member '{member.Name}' metadata '{property.Key}'");
+            }
+        }
+
         foreach (var rule in definition.Validation.Where(static item => item.ExactNumber is not null))
         {
             yield return new ExactNumberUse(rule.ExactNumber!, rule.Source, $"numeric rule '{rule.Name}'");

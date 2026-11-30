@@ -9,6 +9,7 @@
     "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
     "family": { "const": "catalog" },
     "id": { "$ref": "common.schema.json#/$defs/identifier" },
+    "storage": { "enum": ["string", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"], "default": "string" },
     "openness": { "enum": ["closed", "open"], "default": "closed" },
     "defaultBehavior": { "enum": ["invalid", "firstDeclared", "explicit"], "default": "invalid" },
     "capabilityProfile": { "$ref": "common.schema.json#/$defs/capabilityProfile" },
@@ -19,7 +20,7 @@
       "additionalProperties": {
         "type": "object", "additionalProperties": false, "required": ["identity"],
         "properties": {
-          "identity": { "$ref": "common.schema.json#/$defs/canonicalIdentity" },
+          "identity": { "oneOf": [{ "$ref": "common.schema.json#/$defs/canonicalIdentity" }, { "type": "integer" }] },
           "display": { "type": "string" },
           "aliases": { "type": "array", "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/canonicalIdentity" } },
           "authorityIdentities": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/authorityIdentity" } },

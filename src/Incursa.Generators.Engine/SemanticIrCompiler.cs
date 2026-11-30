@@ -46,7 +46,7 @@ public sealed class SemanticIrCompiler
         var known = new HashSet<string>(new[] { "schemaVersion", "family", "id", "capabilityProfile", "sources" }, StringComparer.Ordinal);
         foreach (var property in document.Family switch
         {
-            PortableDefinitionFamily.Catalog => new[] { "openness", "defaultBehavior", "parsing", "metadata", "values" },
+            PortableDefinitionFamily.Catalog => new[] { "openness", "defaultBehavior", "storage", "parsing", "metadata", "values" },
             PortableDefinitionFamily.Atomic => new[] { "storage", "defaultBehavior", "defaultValue", "normalization", "validation", "transforms" },
             PortableDefinitionFamily.Composite => new[] { "parts", "encoding" },
             _ => Array.Empty<string>(),
@@ -66,8 +66,12 @@ public sealed class SemanticIrCompiler
         ICollection<GenerationDiagnostic> diagnostics)
     {
         var initialErrors = ErrorCount(diagnostics);
+        var storage = root.TryGetProperty("storage", out var storageElement)
+            ? ParseType(document, storageElement, "/storage", diagnostics)
+            : new SemanticTypeReference(SemanticPrimitiveKind.String, null);
         var metadata = ParseMetadata(document, root, diagnostics);
-        var members = ParseMembers(document, root, diagnostics);
+        ValidateCatalogStorage(document, storage, diagnostics);
+        var members = ParseMembers(document, root, storage, metadata, diagnostics);
         var parsing = ParseParsing(root);
         ValidateCatalogTokens(document, members, parsing, diagnostics);
         ValidateReplacements(document, members, diagnostics);
@@ -78,7 +82,7 @@ public sealed class SemanticIrCompiler
             null,
             GetString(root, "openness", "closed"),
             parsing,
-            storage: null,
+            storage,
             normalization: Array.Empty<string>(),
             validation: Array.Empty<SemanticValidationRule>(),
             metadata,
@@ -232,7 +236,15 @@ public sealed class SemanticIrCompiler
             }
 
             var type = ParseType(document, typeElement, $"{pointer}/type", diagnostics);
-            if (type is not null) result.Add(new SemanticMetadataField(property.Name, type, GetBoolean(property.Value, "required")));
+            if (type is not null)
+            {
+                var required = GetBoolean(property.Value, "required");
+                if (!required && !type.Nullable)
+                {
+                    Add(diagnostics, "GENV2319", $"Optional metadata field '{property.Name}' must declare a nullable semantic type so absence is explicit.", document, $"{pointer}/type");
+                }
+                result.Add(new SemanticMetadataField(property.Name, type, required));
+            }
         }
 
         return result;
@@ -241,6 +253,8 @@ public sealed class SemanticIrCompiler
     private static IReadOnlyList<SemanticCatalogMember> ParseMembers(
         PortableDefinitionDocument document,
         JsonElement root,
+        SemanticTypeReference? storage,
+        IReadOnlyList<SemanticMetadataField> metadata,
         ICollection<GenerationDiagnostic> diagnostics)
     {
         if (!root.TryGetProperty("values", out var values) || values.ValueKind != JsonValueKind.Object)
@@ -253,11 +267,11 @@ public sealed class SemanticIrCompiler
         foreach (var property in values.EnumerateObject())
         {
             var pointer = $"/values/{EscapePointer(property.Name)}";
-            var identity = RequiredString(document, property.Value, "identity", pointer, diagnostics);
+            var identity = ParseCatalogIdentity(document, property.Value, pointer, storage, diagnostics);
             if (identity is null) continue;
             var aliases = ParseAliases(document, property.Value, pointer);
             var authorities = ParseAuthorities(property.Value).OrderBy(static item => item.Authority, StringComparer.Ordinal).ThenBy(static item => item.Scheme, StringComparer.Ordinal).ThenBy(static item => item.Value, StringComparer.Ordinal).ToArray();
-            var properties = ParseProperties(property.Value);
+            var properties = ParseProperties(document, property.Name, property.Value, pointer, metadata, diagnostics);
             result.Add(new SemanticCatalogMember(
                 property.Name,
                 identity,
@@ -285,15 +299,56 @@ public sealed class SemanticIrCompiler
             .ToArray();
     }
 
-    private static IReadOnlyDictionary<string, string> ParseProperties(JsonElement member)
+    private static IReadOnlyDictionary<string, string> ParseProperties(
+        PortableDefinitionDocument document,
+        string memberName,
+        JsonElement member,
+        string pointer,
+        IReadOnlyList<SemanticMetadataField> metadata,
+        ICollection<GenerationDiagnostic> diagnostics)
     {
+        var fields = metadata.ToDictionary(static item => item.Name, StringComparer.Ordinal);
         if (!member.TryGetProperty("properties", out var properties) || properties.ValueKind != JsonValueKind.Object)
         {
+            foreach (var field in metadata.Where(static item => item.Required))
+            {
+                Add(diagnostics, "GENV2319", $"Catalog member '{memberName}' is missing required metadata property '{field.Name}'.", document, $"{pointer}/properties/{EscapePointer(field.Name)}");
+            }
             return new Dictionary<string, string>(StringComparer.Ordinal);
         }
 
-        return properties.EnumerateObject().OrderBy(static item => item.Name, StringComparer.Ordinal)
-            .ToDictionary(static item => item.Name, static item => item.Value.GetRawText(), StringComparer.Ordinal);
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var property in properties.EnumerateObject().OrderBy(static item => item.Name, StringComparer.Ordinal))
+        {
+            var propertyPointer = $"{pointer}/properties/{EscapePointer(property.Name)}";
+            if (!fields.TryGetValue(property.Name, out var field))
+            {
+                Add(diagnostics, "GENV2319", $"Catalog member '{memberName}' declares unknown metadata property '{property.Name}'.", document, propertyPointer);
+                continue;
+            }
+
+            if (!TryValidateMetadataLiteral(property.Value, field.Type, out var canonical))
+            {
+                Add(diagnostics, "GENV2319", $"Catalog member '{memberName}' metadata property '{property.Name}' is incompatible with semantic type '{DescribeType(field.Type)}'.", document, propertyPointer);
+                continue;
+            }
+
+            result.Add(property.Name, canonical);
+        }
+
+        foreach (var field in metadata.Where(static item => item.Required))
+        {
+            if (!result.ContainsKey(field.Name))
+            {
+                var propertyPointer = $"{pointer}/properties/{EscapePointer(field.Name)}";
+                if (!properties.TryGetProperty(field.Name, out _))
+                {
+                    Add(diagnostics, "GENV2319", $"Catalog member '{memberName}' is missing required metadata property '{field.Name}'.", document, propertyPointer);
+                }
+            }
+        }
+
+        return result;
     }
 
     private static IReadOnlyList<SemanticAuthorityIdentity> ParseAuthorities(JsonElement member)
@@ -707,6 +762,14 @@ public sealed class SemanticIrCompiler
         }
 
         if (element.ValueKind == JsonValueKind.Object
+            && element.TryGetProperty("primitive", out var primitiveElement)
+            && primitiveElement.ValueKind == JsonValueKind.String
+            && TryParsePrimitive(primitiveElement.GetString()!, out var nullablePrimitive))
+        {
+            return new SemanticTypeReference(nullablePrimitive, null, GetBoolean(element, "nullable"));
+        }
+
+        if (element.ValueKind == JsonValueKind.Object
             && element.TryGetProperty("definition", out var definition)
             && definition.ValueKind == JsonValueKind.String
             && !string.IsNullOrWhiteSpace(definition.GetString()))
@@ -716,6 +779,153 @@ public sealed class SemanticIrCompiler
 
         Add(diagnostics, "GENV2303", "Unsupported semantic type.", document, pointer);
         return null;
+    }
+
+    private static void ValidateCatalogStorage(
+        PortableDefinitionDocument document,
+        SemanticTypeReference? storage,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (storage?.Primitive is not (SemanticPrimitiveKind.String
+            or SemanticPrimitiveKind.Int8 or SemanticPrimitiveKind.Int16 or SemanticPrimitiveKind.Int32 or SemanticPrimitiveKind.Int64
+            or SemanticPrimitiveKind.UInt8 or SemanticPrimitiveKind.UInt16 or SemanticPrimitiveKind.UInt32 or SemanticPrimitiveKind.UInt64))
+        {
+            Add(diagnostics, "GENV2320", "Catalog storage must be string or a bounded signed/unsigned integral semantic type.", document, "/storage");
+        }
+    }
+
+    private static string? ParseCatalogIdentity(
+        PortableDefinitionDocument document,
+        JsonElement member,
+        string pointer,
+        SemanticTypeReference? storage,
+        ICollection<GenerationDiagnostic> diagnostics)
+    {
+        if (!member.TryGetProperty("identity", out var identity))
+        {
+            Add(diagnostics, "GENV2302", "Catalog members require 'identity'.", document, $"{pointer}/identity");
+            return null;
+        }
+
+        if (storage?.Primitive == SemanticPrimitiveKind.String)
+        {
+            if (identity.ValueKind == JsonValueKind.String && !string.IsNullOrEmpty(identity.GetString())) return identity.GetString();
+        }
+        else if (storage?.Primitive is SemanticPrimitiveKind primitive
+            && TryValidateIntegral(identity, primitive, out var canonical))
+        {
+            return canonical;
+        }
+
+        Add(diagnostics, "GENV2320", "Catalog identity is incompatible with the declared storage type.", document, $"{pointer}/identity");
+        return null;
+    }
+
+    private static bool TryValidateMetadataLiteral(JsonElement value, SemanticTypeReference type, out string canonical)
+    {
+        canonical = string.Empty;
+        if (value.ValueKind == JsonValueKind.Null)
+        {
+            if (!type.Nullable) return false;
+            canonical = "null";
+            return true;
+        }
+
+        if (type.Primitive is not SemanticPrimitiveKind primitive || type.IsGenerated) return false;
+        switch (primitive)
+        {
+            case SemanticPrimitiveKind.String when value.ValueKind == JsonValueKind.String:
+                canonical = JsonSerializer.Serialize(value.GetString());
+                return true;
+            case SemanticPrimitiveKind.Boolean when value.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                canonical = value.GetBoolean() ? "true" : "false";
+                return true;
+            case SemanticPrimitiveKind.Int8:
+            case SemanticPrimitiveKind.Int16:
+            case SemanticPrimitiveKind.Int32:
+            case SemanticPrimitiveKind.Int64:
+            case SemanticPrimitiveKind.UInt8:
+            case SemanticPrimitiveKind.UInt16:
+            case SemanticPrimitiveKind.UInt32:
+            case SemanticPrimitiveKind.UInt64:
+                return TryValidateIntegral(value, primitive, out canonical);
+            case SemanticPrimitiveKind.Decimal when value.ValueKind == JsonValueKind.Number:
+                return TryCanonicalDecimal(value.GetRawText(), out canonical);
+            case SemanticPrimitiveKind.Guid when value.ValueKind == JsonValueKind.String:
+                if (!Guid.TryParseExact(value.GetString(), "D", out var guid)) return false;
+                canonical = JsonSerializer.Serialize(guid.ToString("D", CultureInfo.InvariantCulture));
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool TryValidateIntegral(JsonElement value, SemanticPrimitiveKind primitive, out string canonical)
+    {
+        canonical = string.Empty;
+        if (value.ValueKind != JsonValueKind.Number) return false;
+        var text = value.GetRawText();
+        var valid = primitive switch
+        {
+            SemanticPrimitiveKind.Int8 => sbyte.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _),
+            SemanticPrimitiveKind.Int16 => short.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _),
+            SemanticPrimitiveKind.Int32 => int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _),
+            SemanticPrimitiveKind.Int64 => long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _),
+            SemanticPrimitiveKind.UInt8 => byte.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out _),
+            SemanticPrimitiveKind.UInt16 => ushort.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out _),
+            SemanticPrimitiveKind.UInt32 => uint.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out _),
+            SemanticPrimitiveKind.UInt64 => ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out _),
+            _ => false,
+        };
+        if (!valid) return false;
+        canonical = BigInteger.Parse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
+        return true;
+    }
+
+    private static bool TryCanonicalDecimal(string value, out string canonical)
+    {
+        canonical = string.Empty;
+        var exponentIndex = value.IndexOfAny(new[] { 'e', 'E' });
+        var significand = exponentIndex < 0 ? value : value.Substring(0, exponentIndex);
+        var exponentText = exponentIndex < 0 ? "0" : value.Substring(exponentIndex + 1);
+        if (!int.TryParse(exponentText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var exponent)) return false;
+        var negative = significand.StartsWith("-", StringComparison.Ordinal);
+        if (negative) significand = significand.Substring(1);
+        var point = significand.IndexOf('.');
+        var fractionalDigits = point < 0 ? 0 : significand.Length - point - 1;
+        var digits = point < 0 ? significand : significand.Remove(point, 1);
+        if (digits.Length == 0 || digits.Any(static character => character is < '0' or > '9')) return false;
+        var scale = (long)fractionalDigits - exponent;
+        if (scale < 0)
+        {
+            if (digits.Length - scale > 1_000_000) return false;
+            digits += new string('0', checked((int)-scale));
+            scale = 0;
+        }
+
+        digits = digits.TrimStart('0');
+        if (digits.Length == 0) { canonical = "0"; return true; }
+        while (scale > 0 && digits.EndsWith("0", StringComparison.Ordinal))
+        {
+            digits = digits.Substring(0, digits.Length - 1);
+            scale--;
+        }
+
+        if (scale > 0)
+        {
+            if (scale > 1_000_000) return false;
+            digits = digits.PadLeft(checked((int)scale + 1), '0');
+            digits = digits.Insert(digits.Length - checked((int)scale), ".");
+        }
+
+        canonical = negative ? "-" + digits : digits;
+        return true;
+    }
+
+    private static string DescribeType(SemanticTypeReference type)
+    {
+        var value = type.Primitive?.ToString() ?? type.DefinitionId ?? "unknown";
+        return type.Nullable ? value + "?" : value;
     }
 
     private static SemanticTypeReference? MissingType(

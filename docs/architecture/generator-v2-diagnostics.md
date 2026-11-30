@@ -65,6 +65,8 @@ These descriptors are tracked in `AnalyzerReleases.Unshipped.md` until their fir
 | `GENV2316` | Transform coefficients or policies are incompatible. |
 | `GENV2317` | A transform target does not resolve. |
 | `GENV2318` | A transform endpoint is not a numeric atomic definition. |
+| `GENV2319` | Catalog metadata is missing, unknown, or incompatible with its declared semantic type. |
+| `GENV2320` | Catalog storage or identity is incompatible with the bounded catalog contract. |
 | `GENV2401` | The backend does not support the semantic IR version. |
 | `GENV2402` | The backend has no explicit representation for a used primitive. |
 | `GENV2403` | The backend does not support a resolved semantic capability. |
@@ -77,6 +79,10 @@ These descriptors are tracked in `AnalyzerReleases.Unshipped.md` until their fir
 | `GENV2502` | The selected atomic default, normalization, or validation contract is incompatible with C# lowering. |
 | `GENV2503` | An explicit atomic default cannot be represented by the selected C# storage type. |
 | `GENV2504` | An atomic validation rule is invalid or incompatible with the selected storage type. |
+| `GENV2521` | A validated input cannot be consumed by the C# catalog backend. |
+| `GENV2522` | A catalog semantic option is outside the bounded C# catalog profile. |
+| `GENV2523` | A catalog member or metadata name cannot be lowered to a distinct, safe C# identifier. |
+| `GENV2524` | A catalog metadata type or value has no lossless bounded C# representation. |
 
 `APPDEF001`–`APPDEF009` are application-definition configuration errors, `APPDEF010`–`APPDEF017` are XML discovery/parsing errors, `APPDEF020`–`APPDEF030` are semantic validation errors, and `APPDEF031`–`APPDEF044` are emission, ownership, drift, and command-policy diagnostics. These IDs belong to the separately delivered application-definition tool rather than the Roslyn analyzer release ledger.
 
