@@ -67,7 +67,7 @@ public sealed class GuidBackedTypeSourceGenerator : IIncrementalGenerator
                         GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName);
                         continue;
                     }
-                    productionContext.AddSource(fileName, source);
+                    productionContext.AddSource(CSharpEmission.HintName(file.Content ?? file.Path, fileName), source);
                 }
             }
             catch (Exception ex)
@@ -125,6 +125,9 @@ public sealed class GuidBackedTypeSourceGenerator : IIncrementalGenerator
                 throw new InvalidDataException($"Properties 'name' and 'namespace' must be non-empty in '{sourceFilePath}'.");
             }
 
+            CSharpEmission.RequireIdentifier(name!, "type", sourceFilePath);
+            CSharpEmission.RequireNamespace(namespaceName!, sourceFilePath);
+
             bool useDefaultFormat = false;
             if (root.TryGetProperty("defaultFormat", out var defaultFormatElement))
             {
@@ -155,7 +158,7 @@ public sealed class GuidBackedTypeSourceGenerator : IIncrementalGenerator
                 return null;
             }
 
-            var fileName = $"{namespaceName!}.{name!}.g.cs";
+            var fileName = CSharpEmission.GeneratedFileName($"{namespaceName!}.{name!}.g.cs");
             var results = new List<(string fileName, string source)> { (fileName, generatedCode!) };
 
             // Generate ValueConverter if path is configured
@@ -164,7 +167,7 @@ public sealed class GuidBackedTypeSourceGenerator : IIncrementalGenerator
                 var converterCode = GuidBackedTypeGenerator.GenerateValueConverter(genParams, null);
                 if (!string.IsNullOrEmpty(converterCode))
                 {
-                    var converterFileName = $"{namespaceName!}.{name!}ValueConverter.g.cs";
+                    var converterFileName = CSharpEmission.GeneratedFileName($"{namespaceName!}.{name!}ValueConverter.g.cs");
                     results.Add((converterFileName, converterCode!));
                 }
             }

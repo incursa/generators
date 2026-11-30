@@ -67,7 +67,7 @@ public sealed class MultiValueBackedTypeSourceGenerator : IIncrementalGenerator
                         GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName);
                         continue;
                     }
-                    productionContext.AddSource(fileName, source);
+                    productionContext.AddSource(CSharpEmission.HintName(file.Content ?? file.Path, fileName), source);
                 }
             }
             catch (Exception ex)
@@ -125,6 +125,9 @@ public sealed class MultiValueBackedTypeSourceGenerator : IIncrementalGenerator
                 throw new InvalidDataException($"Properties 'name' and 'namespace' must be non-empty in '{sourceFilePath}'.");
             }
 
+            CSharpEmission.RequireIdentifier(name!, "type", sourceFilePath);
+            CSharpEmission.RequireNamespace(namespaceName!, sourceFilePath);
+
             string? separator = null;
             if (root.TryGetProperty("separator", out var separatorElement))
             {
@@ -172,6 +175,9 @@ public sealed class MultiValueBackedTypeSourceGenerator : IIncrementalGenerator
 
                     if (!string.IsNullOrEmpty(fieldName))
                     {
+                        CSharpEmission.RequireIdentifier(fieldName!, "part", sourceFilePath);
+                        CSharpEmission.RequireTypeName(fieldType!, sourceFilePath);
+                        if (!string.IsNullOrWhiteSpace(constantTypeValue)) CSharpEmission.RequireExpression(constantTypeValue!, "constant", sourceFilePath);
                         fields.Add(new MultiValueBackedTypeGenerator.FieldInfo(
                             fieldName!,
                             fieldType!,
@@ -204,7 +210,7 @@ public sealed class MultiValueBackedTypeSourceGenerator : IIncrementalGenerator
                 return null;
             }
 
-            var fileName = $"{namespaceName!}.{name!}.g.cs";
+            var fileName = CSharpEmission.GeneratedFileName($"{namespaceName!}.{name!}.g.cs");
             var results = new List<(string fileName, string source)> { (fileName, generatedCode!) };
 
             // Generate ValueConverter if path is configured
@@ -213,7 +219,7 @@ public sealed class MultiValueBackedTypeSourceGenerator : IIncrementalGenerator
                 var converterCode = MultiValueBackedTypeGenerator.GenerateValueConverter(genParams, null);
                 if (!string.IsNullOrEmpty(converterCode))
                 {
-                    var converterFileName = $"{namespaceName!}.{name!}ValueConverter.g.cs";
+                    var converterFileName = CSharpEmission.GeneratedFileName($"{namespaceName!}.{name!}ValueConverter.g.cs");
                     results.Add((converterFileName, converterCode!));
                 }
             }

@@ -68,7 +68,7 @@ public sealed class DtoEntitySourceGenerator : IIncrementalGenerator
                         GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName);
                         continue;
                     }
-                    productionContext.AddSource(fileName, source);
+                    productionContext.AddSource(CSharpEmission.HintName(file.Content ?? file.Path, fileName), source);
                 }
             }
             catch (Exception ex)
@@ -147,8 +147,12 @@ public sealed class DtoEntitySourceGenerator : IIncrementalGenerator
             return null;
         }
 
+        CSharpEmission.RequireIdentifier(name!, "type", sourceFilePath);
+        CSharpEmission.RequireNamespace(ns!, sourceFilePath);
+
         var documentation = root.TryGetProperty("documentation", out var docElement) ? docElement.GetString() : null;
         var inherits = root.TryGetProperty("inherits", out var inheritsElement) ? inheritsElement.GetString() : null;
+        if (!string.IsNullOrWhiteSpace(inherits)) CSharpEmission.RequireTypeName(inherits!, sourceFilePath);
         var accessibility = root.TryGetProperty("accessibility", out var accessibilityElement) ? accessibilityElement.GetString() : "public";
         var isAbstract = root.TryGetProperty("abstract", out var abstractElement) && abstractElement.GetBoolean();
         var classOnly = root.TryGetProperty("classOnly", out var classOnlyElement) && classOnlyElement.GetBoolean();
@@ -194,6 +198,9 @@ public sealed class DtoEntitySourceGenerator : IIncrementalGenerator
                     continue;
                 }
 
+                CSharpEmission.RequireIdentifier(propName!, "property", sourceFilePath);
+                CSharpEmission.RequireTypeName(propType!, sourceFilePath);
+
                 var propDocumentation = prop.TryGetProperty("documentation", out var propDocElement) ? propDocElement.GetString() : null;
                 var requiredSpecified = prop.TryGetProperty("required", out var requiredElement);
                 var isRequired = requiredSpecified ? requiredElement.GetBoolean() : true;
@@ -207,6 +214,8 @@ public sealed class DtoEntitySourceGenerator : IIncrementalGenerator
                 var expression = prop.TryGetProperty("expression", out var expressionElement) ? expressionElement.GetString() : null;
                 var defaultValue = prop.TryGetProperty("defaultValue", out var defaultValueElement) ? defaultValueElement.GetString() : null;
                 var hasDefaultValue = !string.IsNullOrEmpty(defaultValue) && !noDefault;
+                if (!string.IsNullOrWhiteSpace(expression)) CSharpEmission.RequireExpression(expression!, "property", sourceFilePath);
+                if (hasDefaultValue) CSharpEmission.RequireExpression(defaultValue!, "default-value", sourceFilePath);
 
                 if (!requiredSpecified && hasDefaultValue)
                 {
@@ -280,7 +289,7 @@ public sealed class DtoEntitySourceGenerator : IIncrementalGenerator
         var generatedCode = DtoEntityGenerator.Generate(genParams, null);
         if (!string.IsNullOrEmpty(generatedCode))
         {
-            var fileName = $"{genParams.Namespace}.{genParams.Name}.g.cs";
+            var fileName = CSharpEmission.GeneratedFileName($"{genParams.Namespace}.{genParams.Name}.g.cs");
             generated.Add((fileName, generatedCode!));
         }
 

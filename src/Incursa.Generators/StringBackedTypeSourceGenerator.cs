@@ -69,7 +69,7 @@ public sealed class StringBackedTypeSourceGenerator : IIncrementalGenerator
                         GeneratorDiagnostics.ReportDuplicateHintName(productionContext, fileName);
                         continue;
                     }
-                    productionContext.AddSource(fileName, source);
+                    productionContext.AddSource(CSharpEmission.HintName(file.Content ?? file.Path, fileName), source);
                 }
             }
             catch (Exception ex)
@@ -140,6 +140,9 @@ public sealed class StringBackedTypeSourceGenerator : IIncrementalGenerator
                 throw new InvalidDataException($"Property 'namespace' must be a non-empty string. Current value: '{namespaceName ?? "null"}'");
             }
 
+            CSharpEmission.RequireIdentifier(name!, "type", filePath!);
+            CSharpEmission.RequireNamespace(namespaceName!, filePath!);
+
             string? regex = null;
             if (root.TryGetProperty("regex", out var regexElement))
             {
@@ -168,6 +171,8 @@ public sealed class StringBackedTypeSourceGenerator : IIncrementalGenerator
                     
                     if (hasName && hasType)
                     {
+                        CSharpEmission.RequireIdentifier(propName!, "property", filePath!);
+                        CSharpEmission.RequireTypeName(propType!, filePath!);
                         additionalProperties.Add((propType!, propName!));
                     }
                     else if (hasName != hasType)
@@ -197,7 +202,7 @@ public sealed class StringBackedTypeSourceGenerator : IIncrementalGenerator
                 return null;
             }
 
-            var fileName = $"{namespaceName!}.{name!}.{Path.GetFileName(filePath)}.g.cs";
+            var fileName = CSharpEmission.GeneratedFileName($"{namespaceName!}.{name!}.{Path.GetFileName(filePath)}.g.cs");
             var results = new List<(string fileName, string source)> { (fileName, generatedCode!) };
 
             // Generate ValueConverter if path is configured
@@ -206,7 +211,7 @@ public sealed class StringBackedTypeSourceGenerator : IIncrementalGenerator
                 var converterCode = StringBackedTypeGenerator.GenerateValueConverter(genParams, null);
                 if (!string.IsNullOrEmpty(converterCode))
                 {
-                    var converterFileName = $"{namespaceName!}.{name!}ValueConverter.{Path.GetFileName(filePath)}.g.cs";
+                    var converterFileName = CSharpEmission.GeneratedFileName($"{namespaceName!}.{name!}ValueConverter.{Path.GetFileName(filePath)}.g.cs");
                     results.Add((converterFileName, converterCode!));
                 }
             }
