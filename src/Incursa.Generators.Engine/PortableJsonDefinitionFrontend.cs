@@ -54,7 +54,8 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
         JsonElement root,
         AuthoringFrontendKind frontend,
         SourceLocation source,
-        ICollection<GenerationDiagnostic> diagnostics)
+        ICollection<GenerationDiagnostic> diagnostics,
+        SourceMap? locations = null)
     {
         if (diagnostics is null) throw new ArgumentNullException(nameof(diagnostics));
         var errorCount = diagnostics.Count(static item => item.Severity == GenerationDiagnosticSeverity.Error);
@@ -82,7 +83,7 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
         if (schemaVersion is null || family is null || id is null || diagnostics.Count(static item => item.Severity == GenerationDiagnosticSeverity.Error) != errorCount) return null;
         var capabilities = CapabilityProfileResolver.Resolve(root, family.Value, source, diagnostics);
         if (capabilities is null) return null;
-        return PortableDefinitionDocument.Create(id, family.Value, schemaVersion, Canonicalize(root), capabilities, frontend, source);
+        return PortableDefinitionDocument.Create(id, family.Value, schemaVersion, Canonicalize(root), capabilities, frontend, source, locations);
     }
 
     private static PortableDefinitionDocument? Parse(DefinitionInput input, ICollection<GenerationDiagnostic> diagnostics)
@@ -92,7 +93,8 @@ public sealed class PortableJsonDefinitionFrontend : IDefinitionFrontend<Portabl
         try
         {
             using var json = JsonDocument.Parse(bytes, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Disallow, MaxDepth = 128, AllowTrailingCommas = false });
-            return NormalizePortableDocument(json.RootElement, AuthoringFrontendKind.Json, new SourceLocation(input.LogicalPath), diagnostics);
+            var locations = JsonSourceMapBuilder.Build(bytes, input.LogicalPath);
+            return NormalizePortableDocument(json.RootElement, AuthoringFrontendKind.Json, locations.Find(string.Empty), diagnostics, locations);
         }
         catch (JsonException exception)
         {

@@ -47,6 +47,24 @@ public sealed class ResolvedCapabilityProfile : IEquatable<ResolvedCapabilityPro
         return false;
     }
 
+    public IReadOnlyList<string> GetRequiredBackendCapabilities()
+    {
+        var required = new List<string>();
+        foreach (var setting in settings)
+        {
+            if (string.Equals(setting.Value, "true", StringComparison.Ordinal)) required.Add($"value.{setting.Key}");
+            else if (!string.Equals(setting.Value, "false", StringComparison.Ordinal)
+                && !string.Equals(setting.Value, "none", StringComparison.Ordinal)
+                && !string.Equals(setting.Value, "storage", StringComparison.Ordinal)
+                && !string.Equals(setting.Value, "backendDefault", StringComparison.Ordinal))
+            {
+                required.Add($"value.{setting.Key}.{setting.Value}");
+            }
+        }
+
+        return required.OrderBy(static item => item, StringComparer.Ordinal).ToArray();
+    }
+
     public string ToCanonicalJson()
     {
         using var stream = new MemoryStream();

@@ -7,6 +7,35 @@ using System.Text.Json;
 public sealed class PortableJsonDefinitionFrontendTests
 {
     [Fact]
+    public void Json_frontend_preserves_pointer_line_and_column_source_locations()
+    {
+        var json = """
+            {
+              "schemaVersion": "2.0",
+              "family": "catalog",
+              "id": "Example.Code",
+              "values": {
+                "A": {
+                  "identity": "A"
+                }
+              }
+            }
+            """;
+
+        var result = Parse("value.catalog.json", json);
+
+        var document = result.Document.ShouldNotBeNull();
+        var member = document.Locations.Find("/values/A");
+        member.Path.ShouldBe("value.catalog.json");
+        member.Line.ShouldBe(6);
+        member.Column.ShouldBe(5);
+        var identity = document.Locations.Find("/values/A/identity");
+        identity.Line.ShouldBe(7);
+        identity.Column.ShouldBe(7);
+        document.Locations.Find("/values/A/missing").Line.ShouldBe(6);
+    }
+
+    [Fact]
     public void Property_order_schema_annotation_and_line_endings_do_not_change_canonical_semantics()
     {
         var first = Parse("a.catalog.json", """
