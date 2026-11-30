@@ -54,6 +54,8 @@ See [Generator v2 atomic values](atomic-values.md) for the portable definition, 
 
 See [Generator v2 catalog values](catalog-values-v2.md) for string/integer identities, static typed metadata, compact layout, parsing, serialization, and persistence rules.
 
+See [Generator v2 rich-catalog behavior](architecture/generator-v2-rich-catalog-behavior.md) for alias roles, ambiguity, history and authority resolution, deprecation, matching thresholds, explicit unknown members, and the flags/set boundary.
+
 See [Generated value semantics](value-semantics.md) for the legacy closed-catalog and open-value profiles, invalid/default behavior, conversion rules, and persistence identities shared by the current C# generators.
 
 ## Quick Start (Package)

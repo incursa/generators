@@ -81,7 +81,10 @@
             "transforms.external": { "type": "boolean" },
             "metadata.authorityIdentities": { "type": "boolean" },
             "metadata.deprecationHistory": { "type": "boolean" },
-            "metadata.provenance": { "type": "boolean" }
+            "metadata.provenance": { "type": "boolean" },
+            "catalog.matching": { "type": "boolean" },
+            "catalog.search": { "type": "boolean" },
+            "catalog.history": { "type": "boolean" }
           }
         }
       }

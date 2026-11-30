@@ -20,6 +20,9 @@ public sealed class SemanticIrCompilerTests
         catalog.Parsing.ShouldBe(new SemanticParsingPolicy("ordinalIgnoreCase", true));
         catalog.Metadata.Single().Type.Primitive.ShouldBe(SemanticPrimitiveKind.Int32);
         catalog.Members.Count.ShouldBe(2);
+        catalog.Members.Single(item => string.Equals(item.Name, "USD", StringComparison.Ordinal)).ParseAliases.Single().Value.ShouldBe("usd-code");
+        catalog.Members.Single(item => string.Equals(item.Name, "USD", StringComparison.Ordinal)).SearchAliases.Single().Value.ShouldBe("dollar");
+        catalog.Members.Single(item => string.Equals(item.Name, "USD", StringComparison.Ordinal)).HistoricalIdentities.Single().Value.ShouldBe("US$");
         catalog.Members.Single(item => string.Equals(item.Name, "Old", StringComparison.Ordinal)).ReplacedBy.ShouldBe("USD");
         catalog.Members.Single(item => string.Equals(item.Name, "USD", StringComparison.Ordinal)).AuthorityIdentities.Single().Authority.ShouldBe("example");
 
@@ -34,6 +37,8 @@ public sealed class SemanticIrCompilerTests
         composite.Encoding.ShouldNotBeNull().Delimiter.ShouldBe(":");
         model.CanonicalRepresentation.ShouldNotContain("namespace");
         model.CanonicalRepresentation.ShouldContain("authorityIdentities");
+        model.CanonicalRepresentation.ShouldContain("parseAliases");
+        model.CanonicalRepresentation.ShouldNotContain("\"aliases\"");
         model.CanonicalRepresentation.ShouldContain("\"numeric.overflow\":\"checked\"");
         model.CanonicalRepresentation.ShouldNotContain("\"transforms\"");
     }
@@ -190,6 +195,8 @@ public sealed class SemanticIrCompilerTests
                 "USD": {
                   "identity": "USD",
                   "aliases": ["usd-code"],
+                  "searchAliases": ["dollar"],
+                  "historicalIdentities": ["US$"],
                   "authorityIdentities": [{ "authority": "example", "scheme": "alpha", "value": "USD" }],
                   "properties": { "numericCode": 840 },
                   "sources": [{ "sourceId": "example.source", "recordId": "USD" }]

@@ -38,6 +38,9 @@ public static class CapabilityProfileResolver
             ["metadata.authorityIdentities"] = SettingDefinition.Boolean,
             ["metadata.deprecationHistory"] = SettingDefinition.Boolean,
             ["metadata.provenance"] = SettingDefinition.Boolean,
+            ["catalog.matching"] = SettingDefinition.Boolean,
+            ["catalog.search"] = SettingDefinition.Boolean,
+            ["catalog.history"] = SettingDefinition.Boolean,
         };
 
     public static ResolvedCapabilityProfile? Resolve(
@@ -166,6 +169,9 @@ public static class CapabilityProfileResolver
             values["metadata.authorityIdentities"] = "true";
             values["metadata.deprecationHistory"] = "true";
             values["metadata.provenance"] = "true";
+            values["catalog.matching"] = "true";
+            values["catalog.search"] = "true";
+            values["catalog.history"] = "true";
         }
 
         return new SortedDictionary<string, string>(values, StringComparer.Ordinal);
@@ -203,9 +209,10 @@ public static class CapabilityProfileResolver
         }
 
         if (family != PortableDefinitionFamily.Catalog
-            && (IsTrue(settings, "metadata.authorityIdentities") || IsTrue(settings, "metadata.deprecationHistory")))
+            && (IsTrue(settings, "metadata.authorityIdentities") || IsTrue(settings, "metadata.deprecationHistory")
+                || IsTrue(settings, "catalog.matching") || IsTrue(settings, "catalog.search") || IsTrue(settings, "catalog.history")))
         {
-            Add(diagnostics, "GENV2208", "Authority-identity and deprecation-history capabilities apply only to catalog definitions.", source, "/capabilityProfile/overrides", locations);
+            Add(diagnostics, "GENV2208", "Authority identity, history, matching, and search capabilities apply only to catalog definitions.", source, "/capabilityProfile/overrides", locations);
         }
     }
 

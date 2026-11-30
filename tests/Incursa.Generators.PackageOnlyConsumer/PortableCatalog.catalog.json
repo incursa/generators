@@ -9,7 +9,9 @@
     "standard": { "type": "boolean", "required": true }
   },
   "values": {
-    "Primary": { "identity": "A", "properties": { "rank": 1, "standard": true } },
+    "Primary": { "identity": "A", "display": "Primary", "parseAliases": ["primary-code"], "searchAliases": ["preferred"], "historicalIdentities": ["OLD-A"], "authorityIdentities": [{ "authority": "example", "scheme": "code", "value": "A" }], "properties": { "rank": 1, "standard": true } },
+    "Legacy": { "identity": "L", "deprecated": true, "replacedBy": "A", "properties": { "rank": 2, "standard": false } },
+    "Unknown": { "identity": "UNKNOWN", "unknown": true, "properties": { "rank": -1, "standard": false } },
     "Custom": { "identity": "example:CUSTOM", "properties": { "rank": 0, "standard": false } }
   }
 }

@@ -114,6 +114,7 @@ The complete capability and omission policy is documented in [the Generator v2 c
 
 - Repository docs and schema references: <https://github.com/incursa/generators/tree/main/docs>
 - Catalog-backed string enums: <https://github.com/incursa/generators/blob/main/docs/string-backed-enum-catalogs.md>
+- Generator v2 rich catalog behavior: <https://github.com/incursa/generators/blob/main/docs/architecture/generator-v2-rich-catalog-behavior.md>
 - Immutable generator options: <https://github.com/incursa/generators/blob/main/docs/architecture/generator-options.md>
 - Generator v2 atomic values: <https://github.com/incursa/generators/blob/main/docs/atomic-values.md>
 - Sample inputs: <https://github.com/incursa/generators/tree/main/examples>

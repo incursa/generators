@@ -61,7 +61,9 @@ internal static class SemanticIrCanonicalizer
         foreach (var member in members)
         {
             writer.WriteStartObject();
-            WriteStrings(writer, "aliases", member.Aliases.Select(static item => item.Value));
+            WriteStrings(writer, "historicalIdentities", member.HistoricalIdentities.Select(static item => item.Value));
+            WriteStrings(writer, "parseAliases", member.ParseAliases.Select(static item => item.Value));
+            WriteStrings(writer, "searchAliases", member.SearchAliases.Select(static item => item.Value));
             writer.WriteStartArray("authorityIdentities");
             foreach (var identity in member.AuthorityIdentities)
             {
@@ -78,6 +80,7 @@ internal static class SemanticIrCanonicalizer
             if (member.Display is not null) writer.WriteString("display", member.Display);
             writer.WriteString("identity", member.Identity);
             writer.WriteString("name", member.Name);
+            writer.WriteBoolean("unknown", member.Unknown);
             writer.WriteStartObject("properties");
             foreach (var property in member.Properties.OrderBy(static item => item.Key, StringComparer.Ordinal))
             {

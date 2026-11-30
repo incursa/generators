@@ -22,9 +22,13 @@
         "properties": {
           "identity": { "oneOf": [{ "$ref": "common.schema.json#/$defs/canonicalIdentity" }, { "type": "integer" }] },
           "display": { "type": "string" },
+          "parseAliases": { "type": "array", "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/canonicalIdentity" } },
           "aliases": { "type": "array", "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/canonicalIdentity" } },
+          "searchAliases": { "type": "array", "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/canonicalIdentity" } },
+          "historicalIdentities": { "type": "array", "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/canonicalIdentity" } },
           "authorityIdentities": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/authorityIdentity" } },
           "deprecated": { "type": "boolean" },
+          "unknown": { "type": "boolean" },
           "replacedBy": { "$ref": "common.schema.json#/$defs/canonicalIdentity" },
           "properties": { "type": "object" },
           "sources": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/sourceReference" } }
