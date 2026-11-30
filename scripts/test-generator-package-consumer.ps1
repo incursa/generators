@@ -47,6 +47,27 @@ try {
     if ($null -eq $engineEntry -or $engineEntry.Length -eq 0) {
         throw 'The generator package does not contain the backend-neutral engine analyzer dependency.'
     }
+
+    $propsEntry = $packageArchive.Entries |
+        Where-Object { $_.FullName.Equals('buildTransitive/Incursa.Generators.props', [System.StringComparison]::OrdinalIgnoreCase) } |
+        Select-Object -First 1
+    if ($null -eq $propsEntry) {
+        throw 'The generator package does not contain its transitive AdditionalFiles discovery props.'
+    }
+
+    $propsReader = [System.IO.StreamReader]::new($propsEntry.Open())
+    try {
+        $props = $propsReader.ReadToEnd()
+    }
+    finally {
+        $propsReader.Dispose()
+    }
+
+    foreach ($suffix in @('*.catalog.json', '*.atomic.json', '*.composite.json')) {
+        if (-not $props.Contains($suffix, [System.StringComparison]::Ordinal)) {
+            throw "The generator package does not discover Generator v2 '$suffix' inputs."
+        }
+    }
 }
 finally {
     $packageArchive.Dispose()

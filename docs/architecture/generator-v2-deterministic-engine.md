@@ -8,6 +8,6 @@ Frontends implement `IDefinitionFrontend<T>` and return a versioned semantic doc
 
 Engine source locations use logical paths plus optional one-based line and column values. The Roslyn adapter projects primary and related locations into compiler diagnostics; JSON-pointer-to-line mapping remains the responsibility of the definition frontend that parsed the source.
 
-This slice intentionally does not invent the semantic IR or parse v2 definitions. The external-definition and semantic-IR tasks provide those implementations over these contracts. Family and target-language backends then consume only validated IR. Existing legacy generators remain unchanged until their family migration tasks, preserving current generated output.
+The portable JSON frontend now supplies strict, normalized authoring documents over these contracts; the semantic-IR task maps those documents into the full versioned semantic model. Family and target-language backends then consume only validated IR. Existing legacy generators remain unchanged until their family migration tasks, preserving current generated output.
 
 The engine is packaged beside the Roslyn analyzer assembly, while its APIs create no dependency in generated consumer code.
