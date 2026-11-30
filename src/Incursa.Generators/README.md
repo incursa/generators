@@ -62,9 +62,15 @@ The package emits diagnostics (`BG00x`) for malformed definitions, duplicate out
 
 ## Compatibility
 
-- Generator package target: `netstandard2.0`
-- Consumer projects: modern SDK-style C# projects (including .NET 8+ and .NET 10)
+- Generator package target: `netstandard2.0` (compiler-host compatibility; this is not a generated-output target promise)
+- Minimum compiler host: .NET 10 SDK / Roslyn 5.0
+- Supported Generator v2 consumer rows: .NET 10 with C# 14 and .NET 11 with C# 15
+- .NET 8 and .NET 9 are not supported v2 rows because both reached end of support on November 10, 2026
+- `netstandard2.0`, .NET Framework, and other older consumer targets require an explicitly qualified compatibility profile; the generator must not infer support merely because its analyzer assembly targets `netstandard2.0`
+- Modern APIs are selected from the consumer compilation's available symbols and effective C# language version, not by parsing a target-framework string
 - The generator package has no `CommunityToolkit.Diagnostics` or `FluentValidation` package dependency. DTO/entity definitions expose FluentValidation APIs and therefore require the consuming DTO project to reference `FluentValidation` directly.
+
+The complete capability and omission policy is documented in [the Generator v2 capability matrix](https://github.com/incursa/generators/blob/main/docs/architecture/generator-v2-capability-matrix.md).
 
 ## Documentation and Samples
 
