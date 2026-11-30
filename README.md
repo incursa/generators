@@ -17,6 +17,7 @@ Start here for the new tool:
 - [`docs/guides/analyzers-and-code-fixes.md`](docs/guides/analyzers-and-code-fixes.md)
 - [`docs/reference-data-readiness-fixtures.md`](docs/reference-data-readiness-fixtures.md)
 - [`docs/architecture/generator-v2-quantity-semantics.md`](docs/architecture/generator-v2-quantity-semantics.md)
+- [`docs/architecture/generator-composition-and-aot.md`](docs/architecture/generator-composition-and-aot.md)
 - [`docs/testing-operating-model.md`](/C:/src/incursa/generators/docs/testing-operating-model.md)
 - [`docs/nuget-releases.md`](docs/nuget-releases.md)
 - [`examples/AppDefinitions/app-definitions.json`](/C:/src/incursa/generators/examples/AppDefinitions/app-definitions.json)

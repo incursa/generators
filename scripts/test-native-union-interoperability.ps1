@@ -84,6 +84,13 @@ try {
         throw 'The source generator emitted no materialized C# files.'
     }
 
+    $reflectionPatterns = @('System.Reflection', 'Activator.CreateInstance', 'Assembly.Load', 'Type.GetType')
+    foreach ($pattern in $reflectionPatterns) {
+        if ($materializedFiles | Select-String -SimpleMatch $pattern) {
+            throw "Generated core output contains reflection-restricted API '$pattern'."
+        }
+    }
+
     Write-Host 'Building the analyzer-free materialized-source consumer...' -ForegroundColor Cyan
     Invoke-DotNet -WorkingDirectory $materializedDirectory -Arguments @(
         'build', $materializedProject,
@@ -98,6 +105,8 @@ try {
         '--self-contained', 'true',
         '--output', $trimmedPath,
         '-p:PublishTrimmed=true',
+        '-p:ILLinkTreatWarningsAsErrors=true',
+        '-p:TrimmerSingleWarn=false',
         "-p:MaterializedSourcesPath=$generatedPath"
     )
     Invoke-PublishedApplication -OutputDirectory $trimmedPath
@@ -110,6 +119,7 @@ try {
             '--self-contained', 'true',
             '--output', $aotPath,
             '-p:PublishAot=true',
+            '-p:IlcTreatWarningsAsErrors=true',
             "-p:MaterializedSourcesPath=$generatedPath"
         )
         Invoke-PublishedApplication -OutputDirectory $aotPath

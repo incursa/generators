@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "2.0",
+  "family": "catalog",
+  "id": "Incursa.Generators.Composition.Consumer.PrecompiledCatalog",
+  "storage": "string",
+  "openness": "closed",
+  "defaultBehavior": "invalid",
+  "values": {
+    "Visible": {
+      "identity": "VISIBLE",
+      "display": "Visible"
+    }
+  }
+}

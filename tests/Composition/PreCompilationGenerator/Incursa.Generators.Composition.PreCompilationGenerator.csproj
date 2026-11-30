@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <NoWarn>$(NoWarn);RSEXPERIMENTAL007;MA0048</NoWarn>
+    <RoslynBinaries>$([System.IO.Path]::GetFullPath('$(MSBuildToolsPath)/Roslyn/bincore'))</RoslynBinaries>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Incursa.Generators.Engine\Incursa.Generators.Engine.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\..\src\Incursa.Generators.CSharp\Incursa.Generators.CSharp.csproj" PrivateAssets="all" />
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(RoslynBinaries)/Microsoft.CodeAnalysis.dll" Private="false" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(RoslynBinaries)/Microsoft.CodeAnalysis.CSharp.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="RequireRoslynPreCompilationApi" BeforeTargets="CoreCompile">
+    <Error Condition="!Exists('$(RoslynBinaries)/Microsoft.CodeAnalysis.dll')" Text="The selected .NET SDK does not provide Roslyn compiler binaries." />
+  </Target>
+</Project>
