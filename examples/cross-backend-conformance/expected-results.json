@@ -1,0 +1,53 @@
+{
+  "contractVersion": "1.0",
+  "catalog": {
+    "defaultIsDefined": false,
+    "identities": ["XAA", "example:CREDITS", "XLG", "UNKNOWN"],
+    "parse": [
+      { "input": " alpha ", "success": true, "canonical": "XAA" },
+      { "input": "example:credits", "success": true, "canonical": "example:CREDITS" },
+      { "input": "X-ALPHA", "success": false, "canonical": null },
+      { "input": "undeclared", "success": false, "canonical": null }
+    ],
+    "historicalIdentity": "XAA",
+    "authorityIdentity": "XAA",
+    "searchIdentity": "XAA",
+    "orderedIdentities": ["XAA", "example:CREDITS", "XLG", "UNKNOWN"],
+    "customSerializedScalar": "\"example:CREDITS\"",
+    "metadata": {
+      "identity": "XAA",
+      "displayName": "Example Alpha",
+      "numericCode": "1",
+      "minorUnit": "2",
+      "standard": true,
+      "authority": "example",
+      "source": { "sourceId": "example.catalog", "recordId": "XAA", "edition": "2026", "pointer": "/records/XAA" },
+      "legacyDeprecated": true,
+      "legacyReplacement": "XAA",
+      "unknown": true
+    }
+  },
+  "atomic": {
+    "defaultIsDefined": false,
+    "normalizedString": "ABC",
+    "invalidStringAccepted": false,
+    "orderedStrings": ["ABC", "XYZ"],
+    "exactDecimal": "12345678901234567890.125",
+    "negativeDecimalAccepted": false,
+    "wideInteger": "9007199254740993",
+    "zeroIntegerAccepted": false,
+    "boolean": "true",
+    "guid": "12345678-1234-1234-1234-123456789abc",
+    "duration": "01:02:03"
+  },
+  "composite": {
+    "defaultIsDefined": false,
+    "canonical": "1~kind%7Eone~9007199254740993~",
+    "kind": "kind~one",
+    "sequence": "9007199254740993",
+    "qualifier": "",
+    "roundTrip": true,
+    "invalidAccepted": false,
+    "serializedScalar": "\"1~kind%7Eone~9007199254740993~\""
+  }
+}

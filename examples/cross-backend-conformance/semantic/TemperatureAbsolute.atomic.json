@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Conformance.TemperatureAbsolute",
+  "storage": "decimal",
+  "quantity": {
+    "kind": "temperature.absolute",
+    "dimension": { "temperature": { "kind": "integer", "value": "1" } }
+  }
+}

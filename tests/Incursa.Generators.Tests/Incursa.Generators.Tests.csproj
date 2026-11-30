@@ -18,6 +18,9 @@
     <None Include="..\..\examples\materialization\definitions\*.json" Link="ReferenceDataFixtures\Definitions\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\examples\materialization\generated\**\*" Link="ReferenceDataFixtures\Generated\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\examples\reference-data-readiness\**\*" Link="ReferenceDataFixtures\Readiness\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\examples\cross-backend-conformance\invalid\**\*" Link="CrossBackendConformance\Invalid\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\examples\cross-backend-conformance\semantic\**\*" Link="CrossBackendConformance\Semantic\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\examples\cross-backend-conformance\incompatible\**\*" Link="CrossBackendConformance\Incompatible\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Incursa.Generators.Engine\Incursa.Generators.Engine.csproj" />

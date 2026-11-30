@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "2.0",
+  "family": "atomic",
+  "id": "Conformance.Incompatible.TemperatureAbsolute",
+  "storage": "decimal",
+  "capabilityProfile": {
+    "name": "atomic.standard",
+    "version": "2.0",
+    "overrides": { "transforms.fixed": true }
+  },
+  "quantity": {
+    "kind": "temperature.absolute",
+    "dimension": { "temperature": { "kind": "integer", "value": "1" } }
+  },
+  "transforms": [{
+    "name": "invalidIntervalOperation",
+    "target": "Conformance.Incompatible.TemperatureInterval",
+    "kind": "scale",
+    "scale": { "kind": "integer", "value": "1" },
+    "direction": "sourceToTarget",
+    "exactness": "exact",
+    "overflow": "checked",
+    "rounding": "none",
+    "inverse": "forbidden",
+    "composition": "forbidden"
+  }]
+}

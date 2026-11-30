@@ -1,0 +1,6 @@
+{
+  "name": "incursa-generator-cross-backend-conformance",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" }
+}

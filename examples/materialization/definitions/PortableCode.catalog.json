@@ -18,6 +18,7 @@
       "searchAliases": ["primary"],
       "historicalIdentities": ["X-ALPHA"],
       "authorityIdentities": [{ "authority": "example", "scheme": "code", "value": "001" }],
+      "sources": [{ "sourceId": "example.catalog", "recordId": "XAA", "edition": "2026", "pointer": "/records/XAA" }],
       "properties": { "numericCode": 1, "minorUnit": 2, "standard": true, "authority": "example" }
     },
     "Legacy": {

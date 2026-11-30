@@ -42,6 +42,10 @@ public sealed class TypeScriptJavaScriptBackendTests
         exactDecimal.ShouldContain("canonicalDecimal");
         exactDecimal.ShouldNotContain("parseFloat");
 
+        var normalizedString = Artifact(first, "PortableValue.atomic.g.mjs");
+        normalizedString.ShouldContain("new RegExp(\"^[A-Z]\\u002B$\", \"u\")");
+        normalizedString.ShouldNotContain("new RegExp(\"\\u0022");
+
         var composite = Artifact(first, "PortablePair.composite.g.mjs");
         composite.ShouldContain("new TextEncoder()");
         composite.ShouldContain("function canonicalWideInteger");

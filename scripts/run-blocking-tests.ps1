@@ -67,6 +67,14 @@ if ($LASTEXITCODE -ne 0) { throw "Portable ephemeral check failed with exit code
 
 Write-Host ''
 
+Write-Host 'Running cross-backend semantic conformance...' -ForegroundColor Cyan
+& (Join-Path $PSScriptRoot 'test-cross-backend-conformance.ps1') -Configuration $Configuration
+if ($LASTEXITCODE -ne 0) {
+    throw "Cross-backend semantic conformance failed with exit code $LASTEXITCODE."
+}
+
+Write-Host ''
+
 Write-Host 'Checking generated app-definition outputs for drift...' -ForegroundColor Cyan
 $checkArgs = @(
     'run',

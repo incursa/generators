@@ -112,6 +112,11 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Compile supported capability rows
         shell: pwsh
         run: ./scripts/test-generator-capability-matrix.ps1 -Configuration ${{ env.CONFIGURATION }}
@@ -119,6 +124,10 @@ jobs:
       - name: Verify native union interoperability
         shell: pwsh
         run: ./scripts/test-native-union-interoperability.ps1 -Configuration ${{ env.CONFIGURATION }}
+
+      - name: Verify cross-backend semantic conformance
+        shell: pwsh
+        run: ./scripts/test-cross-backend-conformance.ps1 -Configuration ${{ env.CONFIGURATION }}
 
   observational:
     name: Observational Lane
