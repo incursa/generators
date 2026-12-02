@@ -147,7 +147,7 @@ public sealed class ConversionPlanner<TUnit>
         candidates.Sort(static (left, right) => string.CompareOrdinal(left.StablePath, right.StablePath));
         var selected = candidates[0];
         var conflicts = candidates
-            .Where(candidate => candidate.Transform != selected.Transform)
+            .Where(candidate => candidate.Transform != selected.Transform || !candidate.Precision.IsEquivalentTo(selected.Precision))
             .Select(static candidate => candidate.StablePath)
             .Prepend(selected.StablePath)
             .Distinct(StringComparer.Ordinal)
@@ -199,7 +199,9 @@ public sealed class ConversionPlanner<TUnit>
 
         foreach (var label in labels)
         {
-            if (label.Cost.IsEquivalentTo(candidate.Cost) && label.Transform == candidate.Transform)
+            if (label.Cost.IsEquivalentTo(candidate.Cost)
+                && label.Transform == candidate.Transform
+                && label.Precision.IsEquivalentTo(candidate.Precision))
             {
                 if (string.CompareOrdinal(label.StablePath, candidate.StablePath) <= 0) return false;
             }
@@ -212,6 +214,7 @@ public sealed class ConversionPlanner<TUnit>
         labels.RemoveAll(label =>
             (label.Cost.IsEquivalentTo(candidate.Cost)
                 && label.Transform == candidate.Transform
+                && label.Precision.IsEquivalentTo(candidate.Precision)
                 && string.CompareOrdinal(candidate.StablePath, label.StablePath) < 0)
             || candidate.Cost.SafelyDominates(label.Cost));
         labels.Add(candidate);
@@ -402,6 +405,7 @@ public sealed class ConversionPlanner<TUnit>
             Steps = steps;
             Cost = cost;
             StablePath = stablePath;
+            Precision = ConversionPrecisionDisposition.Compile(steps);
         }
 
         public TUnit Unit { get; }
@@ -413,6 +417,8 @@ public sealed class ConversionPlanner<TUnit>
         public PathCost Cost { get; }
 
         public string StablePath { get; }
+
+        public ConversionPrecisionDisposition Precision { get; }
 
     }
 

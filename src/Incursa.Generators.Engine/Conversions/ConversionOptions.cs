@@ -6,15 +6,28 @@ public sealed class ConversionOptions
 {
     public ConversionOptions(ConversionPolicy? policy = null, DateTimeOffset? effectiveAt = null, ConversionContext? context = null)
     {
+        EvaluationPolicy = ConversionEvaluationPolicy.Unrounded;
         Policy = policy ?? ConversionPolicy.ExactOnly;
         EffectiveAt = effectiveAt;
         Context = context ?? ConversionContext.Empty;
     }
 
+    private ConversionOptions(ConversionEvaluationPolicy evaluationPolicy, ConversionPolicy? policy, DateTimeOffset? effectiveAt, ConversionContext? context)
+    {
+        EvaluationPolicy = evaluationPolicy;
+        Policy = policy ?? ConversionPolicy.ExactOnly;
+        EffectiveAt = effectiveAt;
+        Context = context ?? ConversionContext.Empty;
+    }
+
+    public static ConversionOptions ForEvaluation(ConversionEvaluationPolicy evaluationPolicy, ConversionPolicy? policy = null, DateTimeOffset? effectiveAt = null, ConversionContext? context = null) =>
+        new(evaluationPolicy ?? throw new ArgumentNullException(nameof(evaluationPolicy)), policy, effectiveAt, context);
+
     public static ConversionOptions Default { get; } = new();
     public ConversionPolicy Policy { get; }
     public DateTimeOffset? EffectiveAt { get; }
     public ConversionContext Context { get; }
+    public ConversionEvaluationPolicy EvaluationPolicy { get; }
 
     internal string SemanticIdentity
     {
