@@ -28,6 +28,8 @@ Backends must explicitly advertise `value.quantity.dimensions`, `value.quantity.
 
 Generator v2 owns the generic contract, validation, canonicalization, diagnostics, and backend negotiation. ReferenceData or another domain owner supplies the vocabulary of dimensions and kinds, units and currencies, compatibility declarations, provenance, and conversion facts. Internal indexes and generated layout are not persistence contracts.
 
+Sparse conversion relationships can be resolved by the domain-neutral runtime described in [Generator v2 conversion planning](generator-v2-conversion-planning.md). That runtime keeps source descriptors separate from derived plans and does not turn dimension or kind declarations into authority facts.
+
 Diagnostics are source mapped:
 
 | ID | Meaning |
