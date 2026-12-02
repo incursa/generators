@@ -25,9 +25,25 @@ public sealed class ConversionPrecisionDisposition
         foreach (var step in steps)
         {
             var absoluteScale = step.Transform.Scale.Abs();
-            resolution = Multiply(resolution, absoluteScale);
-            absoluteUncertainty = Multiply(absoluteUncertainty, absoluteScale);
-            if (!step.Transform.Offset.IsZero) sawAffineOffset = true;
+            if (absoluteScale.IsZero)
+            {
+                significantDigits = null;
+                resolution = null;
+                absoluteUncertainty = null;
+                relativeUncertainty = null;
+                rounding = ConversionRoundingRequirement.None;
+                hasRelative = false;
+                sawAffineOffset = false;
+                relativeUnsupported = false;
+                unboundedReciprocal = false;
+            }
+            else
+            {
+                resolution = Multiply(resolution, absoluteScale);
+                absoluteUncertainty = Multiply(absoluteUncertainty, absoluteScale);
+            }
+
+            if (!absoluteScale.IsZero && !step.Transform.Offset.IsZero) sawAffineOffset = true;
 
             if (step.Exactness != ConversionExactness.Approximate) continue;
             hasApproximate = true;

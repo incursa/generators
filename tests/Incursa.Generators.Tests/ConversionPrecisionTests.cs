@@ -281,6 +281,100 @@ public sealed class ConversionPrecisionTests
     }
 
     [Fact]
+    public void Zero_scale_eliminates_earlier_stated_precision_and_rounding_requirements()
+    {
+        var precision = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            significantDigits: 3,
+            decimalResolution: Rational(1, 10),
+            absoluteUncertainty: Rational(1, 20),
+            relativeUncertainty: Rational(1, 100),
+            roundingRequirement: ConversionRoundingRequirement.AtEvaluationBoundary);
+        var constant = new ConversionDescriptor<Unit>(
+            "constant-after-stated-precision",
+            Unit.B,
+            Unit.C,
+            new ExactAffineTransform(ExactRational.Zero, Rational(5)),
+            ConversionExactness.Exact,
+            "authority",
+            "source:constant-after-stated-precision",
+            invertible: false);
+        var environment = Environment(
+            Descriptor("stated-before-constant", Unit.A, Unit.B, ExactRational.One, ConversionExactness.Approximate, precision),
+            constant);
+
+        var plan = environment.Resolve(Unit.A, Unit.C, Options());
+
+        plan.IsExact.ShouldBeFalse();
+        plan.Precision.Kind.ShouldBe(ConversionPrecisionKind.Stated);
+        plan.Precision.LimitingSignificantDigits.ShouldBeNull();
+        plan.Precision.DecimalResolution.ShouldBeNull();
+        plan.Precision.AbsoluteUncertainty.ShouldBeNull();
+        plan.Precision.RelativeUncertainty.ShouldBeNull();
+        plan.Precision.RelativeUncertaintyUnsupported.ShouldBeFalse();
+        plan.Precision.RoundingRequirement.ShouldBe(ConversionRoundingRequirement.None);
+        environment.Convert(1.24m, Unit.A, Unit.C, Options()).ShouldBe(5m);
+    }
+
+    [Fact]
+    public void Zero_scale_preserves_its_own_stated_precision_and_rounding_requirement()
+    {
+        var precision = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            significantDigits: 3,
+            decimalResolution: Rational(1, 10),
+            absoluteUncertainty: Rational(1, 20),
+            relativeUncertainty: Rational(1, 100),
+            roundingRequirement: ConversionRoundingRequirement.AtEvaluationBoundary);
+        var constant = new ConversionDescriptor<Unit>(
+            "approximate-constant",
+            Unit.A,
+            Unit.B,
+            new ExactAffineTransform(ExactRational.Zero, Rational(5)),
+            ConversionExactness.Approximate,
+            precision,
+            "authority",
+            "source:approximate-constant",
+            invertible: false);
+        var environment = Environment(constant);
+
+        var plan = environment.Resolve(Unit.A, Unit.B, Options());
+
+        plan.Precision.LimitingSignificantDigits.ShouldBe(3);
+        plan.Precision.DecimalResolution.ShouldBe(Rational(1, 10));
+        plan.Precision.AbsoluteUncertainty.ShouldBe(Rational(1, 20));
+        plan.Precision.RelativeUncertainty.ShouldBe(Rational(1, 100));
+        plan.Precision.RelativeUncertaintyUnsupported.ShouldBeFalse();
+        plan.Precision.RoundingRequirement.ShouldBe(ConversionRoundingRequirement.AtEvaluationBoundary);
+        environment.TryConvert(1.24m, Unit.A, Unit.B, Options())
+            .NumericFailureKind.ShouldBe(ConversionNumericFailureKind.UnsupportedPrecision);
+        environment.Convert(1.24m, Unit.A, Unit.B, Rounded(ConversionRoundingMode.ToEven)).ShouldBe(5m);
+    }
+
+    [Fact]
+    public void Zero_scale_does_not_promote_unknown_approximation_to_exact()
+    {
+        var constant = new ConversionDescriptor<Unit>(
+            "constant-after-unknown",
+            Unit.B,
+            Unit.C,
+            new ExactAffineTransform(ExactRational.Zero, Rational(5)),
+            ConversionExactness.Exact,
+            "authority",
+            "source:constant-after-unknown",
+            invertible: false);
+        var environment = Environment(
+            Descriptor("unknown-before-constant", Unit.A, Unit.B, ExactRational.One, ConversionExactness.Approximate, ConversionPrecision.Unknown),
+            constant);
+
+        var plan = environment.Resolve(Unit.A, Unit.C, Options());
+
+        plan.IsExact.ShouldBeFalse();
+        plan.Precision.Kind.ShouldBe(ConversionPrecisionKind.Unknown);
+        environment.Convert(1.24m, Unit.A, Unit.C, Options()).ShouldBe(5m);
+    }
+
+    [Fact]
     public void Zero_scale_does_not_hide_a_later_unresolved_rounding_requirement()
     {
         var resolution = new ConversionPrecision(
