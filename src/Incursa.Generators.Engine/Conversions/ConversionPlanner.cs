@@ -147,7 +147,9 @@ public sealed class ConversionPlanner<TUnit>
         candidates.Sort(static (left, right) => string.CompareOrdinal(left.StablePath, right.StablePath));
         var selected = candidates[0];
         var conflicts = candidates
-            .Where(candidate => candidate.Transform != selected.Transform)
+            .Where(candidate => candidate.Transform != selected.Transform
+                || !candidate.Precision.IsEquivalentTo(selected.Precision)
+                || !string.Equals(candidate.PrecisionBoundaryTrace, selected.PrecisionBoundaryTrace, StringComparison.Ordinal))
             .Select(static candidate => candidate.StablePath)
             .Prepend(selected.StablePath)
             .Distinct(StringComparer.Ordinal)
@@ -199,7 +201,11 @@ public sealed class ConversionPlanner<TUnit>
 
         foreach (var label in labels)
         {
-            if (label.Cost.IsEquivalentTo(candidate.Cost) && label.Transform == candidate.Transform)
+            if (label.Cost.IsEquivalentTo(candidate.Cost)
+                && label.Transform == candidate.Transform
+                && label.HasAffineOffsetHistory == candidate.HasAffineOffsetHistory
+                && string.Equals(label.PrecisionBoundaryTrace, candidate.PrecisionBoundaryTrace, StringComparison.Ordinal)
+                && label.Precision.IsEquivalentTo(candidate.Precision))
             {
                 if (string.CompareOrdinal(label.StablePath, candidate.StablePath) <= 0) return false;
             }
@@ -212,6 +218,9 @@ public sealed class ConversionPlanner<TUnit>
         labels.RemoveAll(label =>
             (label.Cost.IsEquivalentTo(candidate.Cost)
                 && label.Transform == candidate.Transform
+                && label.HasAffineOffsetHistory == candidate.HasAffineOffsetHistory
+                && string.Equals(label.PrecisionBoundaryTrace, candidate.PrecisionBoundaryTrace, StringComparison.Ordinal)
+                && label.Precision.IsEquivalentTo(candidate.Precision)
                 && string.CompareOrdinal(candidate.StablePath, label.StablePath) < 0)
             || candidate.Cost.SafelyDominates(label.Cost));
         labels.Add(candidate);
@@ -402,6 +411,9 @@ public sealed class ConversionPlanner<TUnit>
             Steps = steps;
             Cost = cost;
             StablePath = stablePath;
+            Precision = ConversionPrecisionDisposition.Compile(steps);
+            HasAffineOffsetHistory = steps.Any(static step => !step.Transform.Offset.IsZero);
+            PrecisionBoundaryTrace = BuildPrecisionBoundaryTrace(steps);
         }
 
         public TUnit Unit { get; }
@@ -414,6 +426,115 @@ public sealed class ConversionPlanner<TUnit>
 
         public string StablePath { get; }
 
+        public ConversionPrecisionDisposition Precision { get; }
+
+        public bool HasAffineOffsetHistory { get; }
+
+        public string PrecisionBoundaryTrace { get; }
+
+    }
+
+    // The normalization loop stays together so its semantic-equivalence rules remain auditable.
+#pragma warning disable MA0051
+    private static string BuildPrecisionBoundaryTrace(IReadOnlyList<ConversionStep<TUnit>> steps)
+    {
+        if (steps.Count == 0) return string.Empty;
+
+        var suffixScales = new ExactRational[steps.Count + 1];
+        suffixScales[steps.Count] = ExactRational.One;
+        for (var index = steps.Count - 1; index >= 0; index--)
+        {
+            suffixScales[index] = suffixScales[index + 1] * steps[index].Transform.Scale.Abs();
+        }
+
+        var prefix = ExactAffineTransform.Identity;
+        var unresolvedRounding = false;
+        var significantBoundaries = new Dictionary<(ExactRational Scale, ExactRational Offset), ExactRational>();
+        for (var index = 0; index < steps.Count; index++)
+        {
+            var step = steps[index];
+            prefix = prefix.Then(step.Transform);
+            if (step.Transform.Scale.IsZero) unresolvedRounding = false;
+            if (step.Exactness != ConversionExactness.Approximate) continue;
+
+            var precision = step.Precision;
+            if (precision.RoundingRequirement == ConversionRoundingRequirement.AtEvaluationBoundary
+                && !precision.SignificantDigits.HasValue
+                && !precision.DecimalResolution.HasValue)
+            {
+                unresolvedRounding = true;
+            }
+
+            if (!precision.SignificantDigits.HasValue || suffixScales[index + 1].IsZero) continue;
+            var normalizedPrefix = NormalizeAbsoluteTransform(prefix);
+            var coefficient = suffixScales[index + 1]
+                * ExactRational.PowerOfTen(checked(1 - precision.SignificantDigits.Value));
+            if (normalizedPrefix.Scale.IsZero)
+            {
+                if (normalizedPrefix.Offset.IsZero) continue;
+                var offsetExponent = DecimalExponent(normalizedPrefix.Offset);
+                coefficient *= ExactRational.PowerOfTen(offsetExponent);
+                normalizedPrefix = new ExactAffineTransform(ExactRational.Zero, ExactRational.One);
+            }
+            else
+            {
+                var scaleExponent = DecimalExponent(normalizedPrefix.Scale);
+                var scalePower = ExactRational.PowerOfTen(scaleExponent);
+                normalizedPrefix = new ExactAffineTransform(
+                    normalizedPrefix.Scale / scalePower,
+                    normalizedPrefix.Offset / scalePower);
+                coefficient *= scalePower;
+            }
+
+            var key = (normalizedPrefix.Scale, normalizedPrefix.Offset);
+            if (!significantBoundaries.TryGetValue(key, out var existingCoefficient)
+                || coefficient.CompareTo(existingCoefficient) > 0)
+            {
+                significantBoundaries[key] = coefficient;
+            }
+        }
+
+        var trace = new System.Text.StringBuilder();
+        foreach (var boundary in significantBoundaries
+            .OrderBy(static item => item.Key.Scale)
+            .ThenBy(static item => item.Key.Offset))
+        {
+            trace.Append('[')
+                .Append(boundary.Key.Scale).Append('|')
+                .Append(boundary.Key.Offset).Append('|')
+                .Append(boundary.Value)
+                .Append(']');
+        }
+
+        if (unresolvedRounding) trace.Append("[unresolved-rounding]");
+
+        return trace.ToString();
+    }
+#pragma warning restore MA0051
+
+    private static ExactAffineTransform NormalizeAbsoluteTransform(ExactAffineTransform transform)
+    {
+        var negate = transform.Scale.Numerator.Sign < 0
+            || (transform.Scale.IsZero && transform.Offset.Numerator.Sign < 0);
+        return negate
+            ? new ExactAffineTransform(-transform.Scale, -transform.Offset)
+            : transform;
+    }
+
+    private static int DecimalExponent(ExactRational value)
+    {
+        var absolute = value.Abs();
+        var exponent = 0;
+        if (absolute.CompareTo(ExactRational.One) >= 0)
+        {
+            while (absolute.CompareTo(ExactRational.PowerOfTen(exponent + 1)) >= 0) exponent++;
+        }
+        else
+        {
+            while (absolute.CompareTo(ExactRational.PowerOfTen(exponent)) < 0) exponent--;
+        }
+
+        return exponent;
     }
 
     private sealed class ReachabilityState

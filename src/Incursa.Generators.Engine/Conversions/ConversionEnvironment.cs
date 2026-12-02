@@ -91,6 +91,7 @@ public sealed class ConversionEnvironment<TUnit>
                 source,
                 target,
                 options.SemanticIdentity,
+                evaluation.NumericFailureKind ?? ConversionNumericFailureKind.Arithmetic,
                 evaluation.NumericException!);
         }
 
@@ -119,19 +120,25 @@ public sealed class ConversionEnvironment<TUnit>
         {
             return new ConversionEvaluation<TUnit>(
                 ConversionEvaluationStatus.Success,
-                resolution.Plan!.Transform.Evaluate(value),
+                resolution.Plan!.Evaluate(value, options.EvaluationPolicy),
                 resolution.Plan,
                 null,
                 null);
         }
         catch (ArithmeticException exception)
         {
+            var failureKind = exception is ConversionNumericFailureException failure
+                ? failure.Kind
+                : exception is OverflowException
+                    ? ConversionNumericFailureKind.Overflow
+                    : ConversionNumericFailureKind.Arithmetic;
             return new ConversionEvaluation<TUnit>(
                 ConversionEvaluationStatus.NumericFailure,
                 default,
                 resolution.Plan,
                 null,
-                exception);
+                exception,
+                failureKind);
         }
     }
 

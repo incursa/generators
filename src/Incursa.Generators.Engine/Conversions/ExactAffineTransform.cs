@@ -18,8 +18,10 @@ public readonly struct ExactAffineTransform : IEquatable<ExactAffineTransform>
 
     public ExactRational Offset { get; }
 
-    public decimal Evaluate(decimal value) =>
-        ((Scale * ExactRational.FromDecimal(value)) + Offset).ToDecimal();
+    public decimal Evaluate(decimal value) => EvaluateExact(value).ToDecimal();
+
+    internal ExactRational EvaluateExact(decimal value) =>
+        (Scale * ExactRational.FromDecimal(value)) + Offset;
 
     public ExactAffineTransform Then(ExactAffineTransform next) =>
         new(next.Scale * Scale, (next.Scale * Offset) + next.Offset);

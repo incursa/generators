@@ -11,6 +11,7 @@ public sealed class ConversionStep<TUnit>
         Reversed = reversed;
         Transform = transform;
         Exactness = descriptor.Exactness;
+        Precision = descriptor.Precision;
         AuthorityIdentity = descriptor.AuthorityIdentity;
         AuthorityRank = effectiveAuthorityRank;
         SourceReference = descriptor.SourceReference;
@@ -22,6 +23,7 @@ public sealed class ConversionStep<TUnit>
     public bool Reversed { get; }
     public ExactAffineTransform Transform { get; }
     public ConversionExactness Exactness { get; }
+    public ConversionPrecision Precision { get; }
     public string AuthorityIdentity { get; }
     public int AuthorityRank { get; }
     public string SourceReference { get; }
