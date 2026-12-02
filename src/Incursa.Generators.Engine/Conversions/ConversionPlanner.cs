@@ -447,7 +447,7 @@ public sealed class ConversionPlanner<TUnit>
 
         var prefix = ExactAffineTransform.Identity;
         var unresolvedRounding = false;
-        var trace = new System.Text.StringBuilder();
+        var significantBoundaries = new Dictionary<(ExactRational Scale, ExactRational Offset), ExactRational>();
         for (var index = 0; index < steps.Count; index++)
         {
             var step = steps[index];
@@ -464,18 +464,41 @@ public sealed class ConversionPlanner<TUnit>
             }
 
             if (!precision.SignificantDigits.HasValue || suffixScales[index + 1].IsZero) continue;
+            var normalizedPrefix = NormalizeAbsoluteTransform(prefix);
+            var coefficient = suffixScales[index + 1]
+                * ExactRational.PowerOfTen(checked(1 - precision.SignificantDigits.Value));
+            var key = (normalizedPrefix.Scale, normalizedPrefix.Offset);
+            if (!significantBoundaries.TryGetValue(key, out var existingCoefficient)
+                || coefficient.CompareTo(existingCoefficient) > 0)
+            {
+                significantBoundaries[key] = coefficient;
+            }
+        }
+
+        var trace = new System.Text.StringBuilder();
+        foreach (var boundary in significantBoundaries
+            .OrderBy(static item => item.Key.Scale)
+            .ThenBy(static item => item.Key.Offset))
+        {
             trace.Append('[')
-                .Append(prefix.Scale).Append('|')
-                .Append(prefix.Offset).Append('|')
-                .Append(suffixScales[index + 1]).Append('|')
-                .Append(step.Reversed ? '1' : '0').Append('|')
-                .Append(precision.SignificantDigits.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Append(boundary.Key.Scale).Append('|')
+                .Append(boundary.Key.Offset).Append('|')
+                .Append(boundary.Value)
                 .Append(']');
         }
 
         if (unresolvedRounding) trace.Append("[unresolved-rounding]");
 
         return trace.ToString();
+    }
+
+    private static ExactAffineTransform NormalizeAbsoluteTransform(ExactAffineTransform transform)
+    {
+        var negate = transform.Scale.Numerator.Sign < 0
+            || (transform.Scale.IsZero && transform.Offset.Numerator.Sign < 0);
+        return negate
+            ? new ExactAffineTransform(-transform.Scale, -transform.Offset)
+            : transform;
     }
 
     private sealed class ReachabilityState

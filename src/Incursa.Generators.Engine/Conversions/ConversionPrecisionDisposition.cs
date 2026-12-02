@@ -15,6 +15,7 @@ public sealed class ConversionPrecisionDisposition
         var hasRelative = false;
         var sawAffineOffset = false;
         var relativeUnsupported = false;
+        var unboundedReciprocal = false;
         int? significantDigits = null;
         ExactRational? resolution = null;
         ExactRational? absoluteUncertainty = null;
@@ -53,6 +54,7 @@ public sealed class ConversionPrecisionDisposition
                     if (stepRelative.CompareTo(ExactRational.One) >= 0)
                     {
                         relativeUnsupported = true;
+                        unboundedReciprocal = true;
                         stepRelativeSupported = false;
                     }
                     else
@@ -74,11 +76,8 @@ public sealed class ConversionPrecisionDisposition
         }
 
         if (hasRelative && sawAffineOffset) relativeUnsupported = true;
-        if (relativeUnsupported)
-        {
-            absoluteUncertainty = null;
-            relativeUncertainty = null;
-        }
+        if (relativeUnsupported) relativeUncertainty = null;
+        if (unboundedReciprocal) absoluteUncertainty = null;
 
         return new ConversionPrecisionDisposition(
             !hasApproximate ? ConversionPrecisionKind.Exact : hasUnknown ? ConversionPrecisionKind.Unknown : ConversionPrecisionKind.Stated,

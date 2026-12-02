@@ -162,6 +162,30 @@ public sealed class ConversionPrecisionTests
     }
 
     [Fact]
+    public void Affine_relative_unsupportedness_preserves_an_independent_absolute_bound()
+    {
+        var precision = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            absoluteUncertainty: Rational(1, 10),
+            relativeUncertainty: Rational(1, 100));
+        var descriptor = new ConversionDescriptor<Unit>(
+            "affine-with-absolute",
+            Unit.A,
+            Unit.B,
+            new ExactAffineTransform(Rational(2), Rational(5)),
+            ConversionExactness.Approximate,
+            precision,
+            "authority",
+            "source:affine-with-absolute");
+
+        var disposition = Environment(descriptor).Resolve(Unit.A, Unit.B, Options()).Precision;
+
+        disposition.AbsoluteUncertainty.ShouldBe(Rational(1, 10));
+        disposition.RelativeUncertainty.ShouldBeNull();
+        disposition.RelativeUncertaintyUnsupported.ShouldBeTrue();
+    }
+
+    [Fact]
     public void Explicit_rounding_modes_apply_only_at_the_evaluation_boundary()
     {
         var precision = new ConversionPrecision(
@@ -420,6 +444,37 @@ public sealed class ConversionPrecisionTests
 
         resolution.Status.ShouldBe(ConversionResolutionStatus.AmbiguousPath);
         resolution.Diagnostic.ShouldNotBeNull().ConflictingPaths.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Duplicate_equivalent_significant_digit_boundaries_do_not_create_false_ambiguity()
+    {
+        var sixDigits = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            significantDigits: 6,
+            roundingRequirement: ConversionRoundingRequirement.AtEvaluationBoundary);
+        var environment = Environment(
+            Descriptor("duplicate-a-b", Unit.A, Unit.B, ExactRational.One, ConversionExactness.Approximate, sixDigits),
+            Descriptor("duplicate-b-e", Unit.B, Unit.E, ExactRational.One, ConversionExactness.Approximate, sixDigits),
+            Descriptor("single-a-c", Unit.A, Unit.C, ExactRational.One, ConversionExactness.Approximate, sixDigits),
+            Descriptor("single-c-e", Unit.C, Unit.E, ExactRational.One));
+
+        var resolution = environment.TryResolve(Unit.A, Unit.E, Options());
+
+        resolution.Status.ShouldBe(ConversionResolutionStatus.Success);
+        resolution.Plan.ShouldNotBeNull().Evaluate(123.456789m, new ConversionEvaluationPolicy(true, ConversionRoundingMode.ToEven))
+            .ShouldBe(123.457m);
+    }
+
+    [Fact]
+    public void Forward_and_reverse_equivalent_significant_digit_boundaries_do_not_create_false_ambiguity()
+    {
+        var sixDigits = new ConversionPrecision(ConversionPrecisionKind.Stated, significantDigits: 6);
+        var environment = Environment(
+            Descriptor("forward-identity", Unit.A, Unit.B, ExactRational.One, ConversionExactness.Approximate, sixDigits),
+            Descriptor("reverse-identity", Unit.B, Unit.A, ExactRational.One, ConversionExactness.Approximate, sixDigits));
+
+        environment.TryResolve(Unit.A, Unit.B, Options()).Status.ShouldBe(ConversionResolutionStatus.Success);
     }
 
     [Fact]
