@@ -478,6 +478,57 @@ public sealed class ConversionPrecisionTests
     }
 
     [Fact]
+    public void Power_of_ten_compensated_significant_digit_boundaries_do_not_create_false_ambiguity()
+    {
+        var sixDigits = new ConversionPrecision(ConversionPrecisionKind.Stated, significantDigits: 6);
+        var environment = Environment(
+            Descriptor("identity-boundary", Unit.A, Unit.B, ExactRational.One, ConversionExactness.Approximate, sixDigits),
+            Descriptor("identity-suffix", Unit.B, Unit.E, ExactRational.One),
+            Descriptor("scaled-boundary", Unit.A, Unit.C, Rational(10), ConversionExactness.Approximate, sixDigits),
+            Descriptor("compensating-suffix", Unit.C, Unit.E, Rational(1, 10)));
+
+        environment.TryResolve(Unit.A, Unit.E, Options()).Status.ShouldBe(ConversionResolutionStatus.Success);
+    }
+
+    [Fact]
+    public void Equivalent_constant_significant_digit_boundaries_do_not_create_false_ambiguity()
+    {
+        var sixDigits = new ConversionPrecision(ConversionPrecisionKind.Stated, significantDigits: 6);
+        var environment = Environment(
+            new ConversionDescriptor<Unit>(
+                "constant-two",
+                Unit.A,
+                Unit.B,
+                new ExactAffineTransform(ExactRational.Zero, Rational(2)),
+                ConversionExactness.Exact,
+                "authority",
+                "source:constant-two",
+                invertible: false),
+            Descriptor("constant-two-boundary", Unit.B, Unit.C, ExactRational.One, ConversionExactness.Approximate, sixDigits),
+            Descriptor("constant-two-identity", Unit.C, Unit.E, ExactRational.One),
+            new ConversionDescriptor<Unit>(
+                "constant-three",
+                Unit.A,
+                Unit.D,
+                new ExactAffineTransform(ExactRational.Zero, Rational(3)),
+                ConversionExactness.Exact,
+                "authority",
+                "source:constant-three",
+                invertible: false),
+            Descriptor("constant-three-boundary", Unit.D, Unit.F, ExactRational.One, ConversionExactness.Approximate, sixDigits),
+            new ConversionDescriptor<Unit>(
+                "constant-three-adjust",
+                Unit.F,
+                Unit.E,
+                new ExactAffineTransform(ExactRational.One, Rational(-1)),
+                ConversionExactness.Exact,
+                "authority",
+                "source:constant-three-adjust"));
+
+        environment.TryResolve(Unit.A, Unit.E, Options()).Status.ShouldBe(ConversionResolutionStatus.Success);
+    }
+
+    [Fact]
     public void Overflow_and_underflow_are_distinct_numeric_failures()
     {
         var overflow = Environment(Descriptor("overflow", Unit.A, Unit.B, new ExactRational(BigInteger.Pow(10, 100), BigInteger.One)));

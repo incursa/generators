@@ -434,6 +434,8 @@ public sealed class ConversionPlanner<TUnit>
 
     }
 
+    // The normalization loop stays together so its semantic-equivalence rules remain auditable.
+#pragma warning disable MA0051
     private static string BuildPrecisionBoundaryTrace(IReadOnlyList<ConversionStep<TUnit>> steps)
     {
         if (steps.Count == 0) return string.Empty;
@@ -467,6 +469,23 @@ public sealed class ConversionPlanner<TUnit>
             var normalizedPrefix = NormalizeAbsoluteTransform(prefix);
             var coefficient = suffixScales[index + 1]
                 * ExactRational.PowerOfTen(checked(1 - precision.SignificantDigits.Value));
+            if (normalizedPrefix.Scale.IsZero)
+            {
+                if (normalizedPrefix.Offset.IsZero) continue;
+                var offsetExponent = DecimalExponent(normalizedPrefix.Offset);
+                coefficient *= ExactRational.PowerOfTen(offsetExponent);
+                normalizedPrefix = new ExactAffineTransform(ExactRational.Zero, ExactRational.One);
+            }
+            else
+            {
+                var scaleExponent = DecimalExponent(normalizedPrefix.Scale);
+                var scalePower = ExactRational.PowerOfTen(scaleExponent);
+                normalizedPrefix = new ExactAffineTransform(
+                    normalizedPrefix.Scale / scalePower,
+                    normalizedPrefix.Offset / scalePower);
+                coefficient *= scalePower;
+            }
+
             var key = (normalizedPrefix.Scale, normalizedPrefix.Offset);
             if (!significantBoundaries.TryGetValue(key, out var existingCoefficient)
                 || coefficient.CompareTo(existingCoefficient) > 0)
@@ -491,6 +510,7 @@ public sealed class ConversionPlanner<TUnit>
 
         return trace.ToString();
     }
+#pragma warning restore MA0051
 
     private static ExactAffineTransform NormalizeAbsoluteTransform(ExactAffineTransform transform)
     {
@@ -499,6 +519,22 @@ public sealed class ConversionPlanner<TUnit>
         return negate
             ? new ExactAffineTransform(-transform.Scale, -transform.Offset)
             : transform;
+    }
+
+    private static int DecimalExponent(ExactRational value)
+    {
+        var absolute = value.Abs();
+        var exponent = 0;
+        if (absolute.CompareTo(ExactRational.One) >= 0)
+        {
+            while (absolute.CompareTo(ExactRational.PowerOfTen(exponent + 1)) >= 0) exponent++;
+        }
+        else
+        {
+            while (absolute.CompareTo(ExactRational.PowerOfTen(exponent)) < 0) exponent--;
+        }
+
+        return exponent;
     }
 
     private sealed class ReachabilityState
