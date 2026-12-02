@@ -118,6 +118,7 @@ public sealed class ConversionPrecisionTests
     {
         var first = new ConversionPrecision(
             ConversionPrecisionKind.Stated,
+            absoluteUncertainty: Rational(1, 10),
             relativeUncertainty: Rational(1, 10));
         var unsupportedReverse = new ConversionPrecision(
             ConversionPrecisionKind.Stated,
@@ -133,6 +134,7 @@ public sealed class ConversionPrecisionTests
         var disposition = environment.Resolve(Unit.A, Unit.D, Options()).Precision;
 
         disposition.RelativeUncertaintyUnsupported.ShouldBeTrue();
+        disposition.AbsoluteUncertainty.ShouldBeNull();
         disposition.RelativeUncertainty.ShouldBeNull();
     }
 
@@ -255,6 +257,34 @@ public sealed class ConversionPrecisionTests
     }
 
     [Fact]
+    public void Zero_scale_does_not_hide_a_later_unresolved_rounding_requirement()
+    {
+        var resolution = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            decimalResolution: Rational(1, 10),
+            roundingRequirement: ConversionRoundingRequirement.AtEvaluationBoundary);
+        var roundingOnly = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            roundingRequirement: ConversionRoundingRequirement.AtEvaluationBoundary);
+        var constant = new ConversionDescriptor<Unit>(
+            "constant-before-rounding-only",
+            Unit.B,
+            Unit.C,
+            new ExactAffineTransform(ExactRational.Zero, Rational(5)),
+            ConversionExactness.Exact,
+            "authority",
+            "source:constant-before-rounding-only",
+            invertible: false);
+        var environment = Environment(
+            Descriptor("resolution-before-constant", Unit.A, Unit.B, ExactRational.One, ConversionExactness.Approximate, resolution),
+            constant,
+            Descriptor("rounding-only-after-constant", Unit.C, Unit.D, ExactRational.One, ConversionExactness.Approximate, roundingOnly));
+
+        environment.TryConvert(1.24m, Unit.A, Unit.D, Rounded(ConversionRoundingMode.ToEven))
+            .NumericFailureKind.ShouldBe(ConversionNumericFailureKind.UnsupportedPrecision);
+    }
+
+    [Fact]
     public void Unknown_precision_never_becomes_exact_through_cache_precompute_or_serialization()
     {
         var descriptor = Descriptor("unknown", Unit.A, Unit.B, Rational(2), ConversionExactness.Approximate, ConversionPrecision.Unknown);
@@ -344,6 +374,55 @@ public sealed class ConversionPrecisionTests
     }
 
     [Fact]
+    public void Equal_ranked_paths_with_different_significant_digit_boundary_history_are_ambiguous()
+    {
+        var sixDigits = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            significantDigits: 6,
+            roundingRequirement: ConversionRoundingRequirement.AtEvaluationBoundary);
+        var environment = Environment(
+            Descriptor("before-offset-boundary", Unit.A, Unit.B, ExactRational.One, ConversionExactness.Approximate, sixDigits),
+            new ConversionDescriptor<Unit>(
+                "before-offset-add",
+                Unit.B,
+                Unit.C,
+                new ExactAffineTransform(ExactRational.One, Rational(1000)),
+                ConversionExactness.Exact,
+                "authority",
+                "source:before-offset-add"),
+            new ConversionDescriptor<Unit>(
+                "before-offset-subtract",
+                Unit.C,
+                Unit.E,
+                new ExactAffineTransform(ExactRational.One, Rational(-1000)),
+                ConversionExactness.Exact,
+                "authority",
+                "source:before-offset-subtract"),
+            new ConversionDescriptor<Unit>(
+                "after-offset-add",
+                Unit.A,
+                Unit.D,
+                new ExactAffineTransform(ExactRational.One, Rational(1000)),
+                ConversionExactness.Exact,
+                "authority",
+                "source:after-offset-add"),
+            Descriptor("after-offset-boundary", Unit.D, Unit.F, ExactRational.One, ConversionExactness.Approximate, sixDigits),
+            new ConversionDescriptor<Unit>(
+                "after-offset-subtract",
+                Unit.F,
+                Unit.E,
+                new ExactAffineTransform(ExactRational.One, Rational(-1000)),
+                ConversionExactness.Exact,
+                "authority",
+                "source:after-offset-subtract"));
+
+        var resolution = environment.TryResolve(Unit.A, Unit.E, Options());
+
+        resolution.Status.ShouldBe(ConversionResolutionStatus.AmbiguousPath);
+        resolution.Diagnostic.ShouldNotBeNull().ConflictingPaths.Count.ShouldBe(2);
+    }
+
+    [Fact]
     public void Overflow_and_underflow_are_distinct_numeric_failures()
     {
         var overflow = Environment(Descriptor("overflow", Unit.A, Unit.B, new ExactRational(BigInteger.Pow(10, 100), BigInteger.One)));
@@ -419,6 +498,7 @@ public sealed class ConversionPrecisionTests
         C,
         D,
         E,
+        F,
     }
 
     private sealed record PrecisionSnapshot(ConversionExactness Exactness, ConversionPrecision Precision);

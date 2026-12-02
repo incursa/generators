@@ -49,79 +49,92 @@ public sealed class ConversionPlan<TUnit>
                 "The plan contains approximate source facts without enough stated precision to round safely.");
         }
 
-        var quantum = Precision.DecimalResolution;
-        var eliminatedQuantum = quantum.HasValue && quantum.Value.IsZero;
-        if (eliminatedQuantum)
+        var boundary = CompileEvaluationBoundary(value);
+
+        if (boundary.HasUnresolvedRoundingRequirement)
         {
-            quantum = null;
+            throw new ConversionNumericFailureException(
+                ConversionNumericFailureKind.UnsupportedPrecision,
+                "The plan requires rounding but does not state a significant-digit or decimal-resolution boundary.");
         }
 
-        if (exactValue.IsZero && Precision.LimitingSignificantDigits.HasValue)
+        if (!boundary.Quantum.HasValue)
         {
-            return 0m;
+            return exactValue.ToDecimal();
         }
 
-        var significantQuantum = PropagatedSignificantDigitQuantum(value, ref eliminatedQuantum);
+        var rounded = new ExactRational(
+            (exactValue / boundary.Quantum.Value).RoundToInteger(evaluationPolicy.RoundingMode),
+            System.Numerics.BigInteger.One) * boundary.Quantum.Value;
+        return rounded.ToDecimal();
+    }
+
+    private EvaluationBoundary CompileEvaluationBoundary(decimal value)
+    {
+        var intermediate = ExactRational.FromDecimal(value);
+        ExactRational? resolution = null;
+        ExactRational? significantQuantum = null;
+        var unresolvedRounding = false;
+
+        foreach (var step in Steps)
+        {
+            var absoluteScale = step.Transform.Scale.Abs();
+            resolution = Multiply(resolution, absoluteScale);
+            significantQuantum = Multiply(significantQuantum, absoluteScale);
+            if (absoluteScale.IsZero)
+            {
+                resolution = null;
+                significantQuantum = null;
+                unresolvedRounding = false;
+            }
+
+            intermediate = (step.Transform.Scale * intermediate) + step.Transform.Offset;
+            if (step.Exactness != ConversionExactness.Approximate
+                || step.Precision.Kind != ConversionPrecisionKind.Stated)
+            {
+                continue;
+            }
+
+            var precision = step.Precision;
+            var stepResolution = precision.DecimalResolution;
+            if (stepResolution.HasValue && step.Reversed)
+            {
+                stepResolution *= absoluteScale;
+            }
+
+            resolution = Add(resolution, stepResolution);
+            if (precision.SignificantDigits.HasValue && !intermediate.IsZero)
+            {
+                var stepQuantum = SignificantDigitQuantum(intermediate, precision.SignificantDigits.Value);
+                if (!significantQuantum.HasValue || stepQuantum.CompareTo(significantQuantum.Value) > 0)
+                {
+                    significantQuantum = stepQuantum;
+                }
+            }
+
+            if (precision.RoundingRequirement == ConversionRoundingRequirement.AtEvaluationBoundary
+                && !precision.SignificantDigits.HasValue
+                && !precision.DecimalResolution.HasValue)
+            {
+                unresolvedRounding = true;
+            }
+        }
+
+        var quantum = resolution;
         if (significantQuantum.HasValue
             && (!quantum.HasValue || significantQuantum.Value.CompareTo(quantum.Value) > 0))
         {
             quantum = significantQuantum;
         }
 
-        if (!quantum.HasValue)
-        {
-            if (Precision.RoundingRequirement == ConversionRoundingRequirement.AtEvaluationBoundary
-                && !eliminatedQuantum)
-            {
-                throw new ConversionNumericFailureException(
-                    ConversionNumericFailureKind.UnsupportedPrecision,
-                    "The plan requires rounding but does not state a significant-digit or decimal-resolution boundary.");
-            }
-
-            return exactValue.ToDecimal();
-        }
-
-        var rounded = new ExactRational(
-            (exactValue / quantum.Value).RoundToInteger(evaluationPolicy.RoundingMode),
-            System.Numerics.BigInteger.One) * quantum.Value;
-        return rounded.ToDecimal();
+        return new EvaluationBoundary(quantum, unresolvedRounding);
     }
 
-    private ExactRational? PropagatedSignificantDigitQuantum(decimal value, ref bool eliminatedQuantum)
-    {
-        var intermediate = ExactRational.FromDecimal(value);
-        ExactRational? quantum = null;
+    private static ExactRational? Add(ExactRational? left, ExactRational? right) =>
+        left.HasValue && right.HasValue ? left.Value + right.Value : left ?? right;
 
-        foreach (var step in Steps)
-        {
-            if (quantum.HasValue)
-            {
-                quantum *= step.Transform.Scale.Abs();
-                if (quantum.Value.IsZero)
-                {
-                    quantum = null;
-                    eliminatedQuantum = true;
-                }
-            }
-
-            intermediate = (step.Transform.Scale * intermediate) + step.Transform.Offset;
-            if (step.Exactness != ConversionExactness.Approximate
-                || step.Precision.Kind != ConversionPrecisionKind.Stated
-                || !step.Precision.SignificantDigits.HasValue
-                || intermediate.IsZero)
-            {
-                continue;
-            }
-
-            var stepQuantum = SignificantDigitQuantum(intermediate, step.Precision.SignificantDigits.Value);
-            if (!quantum.HasValue || stepQuantum.CompareTo(quantum.Value) > 0)
-            {
-                quantum = stepQuantum;
-            }
-        }
-
-        return quantum;
-    }
+    private static ExactRational? Multiply(ExactRational? value, ExactRational factor) =>
+        value.HasValue ? value.Value * factor : null;
 
     private static ExactRational SignificantDigitQuantum(ExactRational value, int significantDigits)
     {
@@ -137,5 +150,19 @@ public sealed class ConversionPlan<TUnit>
         }
 
         return ExactRational.PowerOfTen(checked(exponent - significantDigits + 1));
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Auto)]
+    private readonly struct EvaluationBoundary
+    {
+        public EvaluationBoundary(ExactRational? quantum, bool hasUnresolvedRoundingRequirement)
+        {
+            Quantum = quantum;
+            HasUnresolvedRoundingRequirement = hasUnresolvedRoundingRequirement;
+        }
+
+        public ExactRational? Quantum { get; }
+
+        public bool HasUnresolvedRoundingRequirement { get; }
     }
 }

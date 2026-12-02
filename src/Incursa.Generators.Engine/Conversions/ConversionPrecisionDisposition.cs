@@ -74,7 +74,11 @@ public sealed class ConversionPrecisionDisposition
         }
 
         if (hasRelative && sawAffineOffset) relativeUnsupported = true;
-        if (relativeUnsupported) relativeUncertainty = null;
+        if (relativeUnsupported)
+        {
+            absoluteUncertainty = null;
+            relativeUncertainty = null;
+        }
 
         return new ConversionPrecisionDisposition(
             !hasApproximate ? ConversionPrecisionKind.Exact : hasUnknown ? ConversionPrecisionKind.Unknown : ConversionPrecisionKind.Stated,
