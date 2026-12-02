@@ -1,0 +1,57 @@
+{
+  "Version": 2,
+  "EngineVersion": "2.0",
+  "SchemaVersion": "2.0",
+  "IrVersion": "2.0",
+  "BackendId": "csharp.portable",
+  "BackendVersion": "2.0",
+  "InputHash": "877b36d516e514fb59241026e6d867bc7959e404ce091be7d32f9bc002c68277",
+  "SemanticHash": "ac8b6fdcb6deba6a54272773fdef0565d86246ddc90491c94891c8a466d02089",
+  "OutputHash": "4ab8706f59e88abd28ce68f1702bffa72d1e476b9a4338aebfe64d9e0025d8f6",
+  "SelectedScope": [
+    "Mass.composite.json",
+    "MassUnit.catalog.json"
+  ],
+  "Inputs": [
+    {
+      "Path": "Mass.composite.json",
+      "ContentHash": "b8a03e2c772b5889546bef2ecfb3d6b96b40470a3a52e6fb098033da10328896"
+    },
+    {
+      "Path": "MassUnit.catalog.json",
+      "ContentHash": "38deba0e0fbeb2bfb5952cff32f73e43944b97ed2ffd65060800a3aa472a9360"
+    }
+  ],
+  "Definitions": [
+    {
+      "Id": "QuantityConversionPrototype.Mass",
+      "Family": "composite",
+      "SourcePath": "Mass.composite.json",
+      "Profile": "composite.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "27f4eacce593f39e2c326163dc6e7439fcc79086d575678b6e74e422f7c9dd21"
+    },
+    {
+      "Id": "QuantityConversionPrototype.MassUnit",
+      "Family": "catalog",
+      "SourcePath": "MassUnit.catalog.json",
+      "Profile": "catalog.standard",
+      "ProfileVersion": "2.0",
+      "SemanticHash": "5dcefaa8dcc754acfd7e05624d239457ccba9a1a0b3d6b92e18b57c3d28ddefd"
+    }
+  ],
+  "Artifacts": [
+    {
+      "Path": "QuantityConversionPrototype/Mass.composite.g.cs",
+      "Kind": "source",
+      "ContentHash": "c8ec7a84cccfaf6841ef8a2d0cbe073adf6c3dd508e350ae2337d708ec470289",
+      "DefinitionId": "QuantityConversionPrototype.Mass"
+    },
+    {
+      "Path": "QuantityConversionPrototype/MassUnit.catalog.g.cs",
+      "Kind": "source",
+      "ContentHash": "725f9212e95797c05d60729d97ea6fae1293c3f19e5fc644e6171115c0a9e8c5",
+      "DefinitionId": "QuantityConversionPrototype.MassUnit"
+    }
+  ]
+}

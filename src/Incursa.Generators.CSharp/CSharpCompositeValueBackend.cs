@@ -183,10 +183,10 @@ internal static class CSharpCompositeValueEmitter
         if (part.Type.Primitive is SemanticPrimitiveKind primitive) type = PrimitiveType(primitive);
         else if (part.Type.DefinitionId is string id && definitions.TryGetValue(id, out var referenced))
         {
-            if (referenced.Family != PortableDefinitionFamily.Atomic)
+            if (referenced.Family is not (PortableDefinitionFamily.Atomic or PortableDefinitionFamily.Catalog))
             {
                 diagnostics.Add(new GenerationDiagnostic("GENV2532", GenerationDiagnosticSeverity.Error,
-                    $"Composite part '{part.Name}' references '{id}', but C# composite parts may reference only generated atomic values.",
+                    $"Composite part '{part.Name}' references '{id}', but C# composite parts may reference only generated atomic or catalog values.",
                     owner.Locations.Find($"/parts/{index}/type")));
                 return null;
             }
@@ -242,7 +242,7 @@ internal static class CSharpCompositeValueEmitter
         {
             var referenced = definitions[part.Semantic.Type.DefinitionId!];
             if (!referenced.Capabilities.IsEnabled("parsing.tryParse") || !referenced.Capabilities.IsEnabled("formatting.canonical"))
-                Error($"Generated atomic part '{part.Semantic.Type.DefinitionId}' must enable TryParse and canonical formatting.", part.Semantic.Source.Pointer + "/type");
+                Error($"Generated value part '{part.Semantic.Type.DefinitionId}' must enable TryParse and canonical formatting.", part.Semantic.Source.Pointer + "/type");
         }
 
         void Error(string message, string pointer) => diagnostics.Add(new GenerationDiagnostic(

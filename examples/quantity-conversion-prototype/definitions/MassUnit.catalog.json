@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/v2/catalog.schema.json",
+  "schemaVersion": "2.0",
+  "family": "catalog",
+  "id": "QuantityConversionPrototype.MassUnit",
+  "capabilityProfile": { "name": "catalog.standard", "version": "2.0" },
+  "defaultBehavior": "invalid",
+  "storage": "string",
+  "parsing": { "comparison": "ordinalIgnoreCase", "trim": true },
+  "values": {
+    "Kilogram": { "identity": "urn:unit:kilogram", "display": "kilogram", "parseAliases": ["kg"] },
+    "Pound": { "identity": "urn:unit:pound", "display": "pound", "parseAliases": ["lb"] },
+    "Ounce": { "identity": "urn:unit:ounce", "display": "ounce", "parseAliases": ["oz"] },
+    "Stone": { "identity": "urn:unit:stone", "display": "stone", "parseAliases": ["st"] }
+  }
+}

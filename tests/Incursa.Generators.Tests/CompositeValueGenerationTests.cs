@@ -151,6 +151,52 @@ public sealed class CompositeValueGenerationTests
     }
 
     [Fact]
+    public void Generated_catalog_parts_preserve_typed_member_identity()
+    {
+        const string catalog = """
+            {
+              "schemaVersion":"2.0","family":"catalog","id":"Fixtures.Composite.MassUnit",
+              "values":{
+                "Kilogram":{"identity":"urn:unit:kilogram"},
+                "Pound":{"identity":"urn:unit:pound"}
+              }
+            }
+            """;
+        const string composite = """
+            {
+              "schemaVersion":"2.0","family":"composite","id":"Fixtures.Composite.Mass",
+              "parts":[
+                {"name":"amount","type":"decimal"},
+                {"name":"unit","type":{"definition":"Fixtures.Composite.MassUnit"}}
+              ],
+              "encoding":{"kind":"delimited","delimiter":"|","escape":"percent","version":"1","jsonRepresentation":"structured"}
+            }
+            """;
+        const string probe = """
+            namespace Fixtures.Composite;
+            public static class CatalogPartProbe
+            {
+                public static void Run()
+                {
+                    var value = Mass.Create(12.5m, MassUnit.Pound);
+                    if (value.Amount != 12.5m || value.Unit != MassUnit.Pound) throw new System.Exception("typed catalog part failed");
+                    if (Mass.Parse(value.Value) != value) throw new System.Exception("catalog composite round trip failed");
+                    var json = System.Text.Json.JsonSerializer.Serialize(value);
+                    var roundTrip = System.Text.Json.JsonSerializer.Deserialize<Mass>(json);
+                    if (roundTrip != value || roundTrip.Unit != MassUnit.Pound) throw new System.Exception("catalog composite JSON failed");
+                }
+            }
+            """;
+
+        var result = RunPortable(
+            ("mass-unit.catalog.json", catalog),
+            ("mass.composite.json", composite));
+        result.Diagnostics.ShouldBeEmpty();
+        result.Success.ShouldBeTrue();
+        CompileAndInvoke(result.Artifacts.Select(static item => item.Content).ToArray(), probe, "Fixtures.Composite.CatalogPartProbe");
+    }
+
+    [Fact]
     public void Composite_materialization_and_source_generation_are_equivalent_and_deterministic()
     {
         const string definition = """
@@ -244,6 +290,12 @@ public sealed class CompositeValueGenerationTests
     private static GenerationResult RunComposite(params (string Path, string Content)[] inputs)
     {
         var engine = new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), new CSharpCompositeValueBackend());
+        return engine.Generate(new GenerationRequest(new DefinitionBatch(inputs.Select(static item => new DefinitionInput(item.Path, item.Content)))));
+    }
+
+    private static GenerationResult RunPortable(params (string Path, string Content)[] inputs)
+    {
+        var engine = new DeterministicGenerationEngine<SemanticIrModel>(new SemanticIrFrontend(), new CSharpPortableBackend());
         return engine.Generate(new GenerationRequest(new DefinitionBatch(inputs.Select(static item => new DefinitionInput(item.Path, item.Content)))));
     }
 

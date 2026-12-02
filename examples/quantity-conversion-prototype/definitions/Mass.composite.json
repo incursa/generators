@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../schemas/v2/composite.schema.json",
+  "schemaVersion": "2.0",
+  "family": "composite",
+  "id": "QuantityConversionPrototype.Mass",
+  "capabilityProfile": { "name": "composite.standard", "version": "2.0" },
+  "parts": [
+    { "name": "amount", "type": "decimal" },
+    { "name": "unit", "type": { "definition": "QuantityConversionPrototype.MassUnit" } }
+  ],
+  "encoding": {
+    "kind": "delimited",
+    "delimiter": "|",
+    "escape": "percent",
+    "version": "1",
+    "ordering": "definition",
+    "normalization": "none",
+    "maximumLength": 256,
+    "jsonRepresentation": "structured"
+  }
+}
