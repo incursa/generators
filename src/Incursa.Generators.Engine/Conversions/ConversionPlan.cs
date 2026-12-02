@@ -50,18 +50,28 @@ public sealed class ConversionPlan<TUnit>
         }
 
         var quantum = Precision.DecimalResolution;
-        if (Precision.LimitingSignificantDigits.HasValue && !exactValue.IsZero)
+        var eliminatedQuantum = quantum.HasValue && quantum.Value.IsZero;
+        if (eliminatedQuantum)
         {
-            var significantQuantum = SignificantDigitQuantum(exactValue, Precision.LimitingSignificantDigits.Value);
-            if (!quantum.HasValue || significantQuantum.CompareTo(quantum.Value) > 0)
-            {
-                quantum = significantQuantum;
-            }
+            quantum = null;
+        }
+
+        if (exactValue.IsZero && Precision.LimitingSignificantDigits.HasValue)
+        {
+            return 0m;
+        }
+
+        var significantQuantum = PropagatedSignificantDigitQuantum(value, ref eliminatedQuantum);
+        if (significantQuantum.HasValue
+            && (!quantum.HasValue || significantQuantum.Value.CompareTo(quantum.Value) > 0))
+        {
+            quantum = significantQuantum;
         }
 
         if (!quantum.HasValue)
         {
-            if (Precision.RoundingRequirement == ConversionRoundingRequirement.AtEvaluationBoundary)
+            if (Precision.RoundingRequirement == ConversionRoundingRequirement.AtEvaluationBoundary
+                && !eliminatedQuantum)
             {
                 throw new ConversionNumericFailureException(
                     ConversionNumericFailureKind.UnsupportedPrecision,
@@ -75,6 +85,42 @@ public sealed class ConversionPlan<TUnit>
             (exactValue / quantum.Value).RoundToInteger(evaluationPolicy.RoundingMode),
             System.Numerics.BigInteger.One) * quantum.Value;
         return rounded.ToDecimal();
+    }
+
+    private ExactRational? PropagatedSignificantDigitQuantum(decimal value, ref bool eliminatedQuantum)
+    {
+        var intermediate = ExactRational.FromDecimal(value);
+        ExactRational? quantum = null;
+
+        foreach (var step in Steps)
+        {
+            if (quantum.HasValue)
+            {
+                quantum *= step.Transform.Scale.Abs();
+                if (quantum.Value.IsZero)
+                {
+                    quantum = null;
+                    eliminatedQuantum = true;
+                }
+            }
+
+            intermediate = (step.Transform.Scale * intermediate) + step.Transform.Offset;
+            if (step.Exactness != ConversionExactness.Approximate
+                || step.Precision.Kind != ConversionPrecisionKind.Stated
+                || !step.Precision.SignificantDigits.HasValue
+                || intermediate.IsZero)
+            {
+                continue;
+            }
+
+            var stepQuantum = SignificantDigitQuantum(intermediate, step.Precision.SignificantDigits.Value);
+            if (!quantum.HasValue || stepQuantum.CompareTo(quantum.Value) > 0)
+            {
+                quantum = stepQuantum;
+            }
+        }
+
+        return quantum;
     }
 
     private static ExactRational SignificantDigitQuantum(ExactRational value, int significantDigits)

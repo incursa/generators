@@ -73,8 +73,27 @@ public sealed class ConversionPrecisionTests
         precision.Kind.ShouldBe(ConversionPrecisionKind.Stated);
         precision.LimitingSignificantDigits.ShouldBe(4);
         precision.DecimalResolution.ShouldBe(Rational(15, 1000));
-        precision.AbsoluteUncertainty.ShouldBe(Rational(1, 4));
+        precision.AbsoluteUncertainty.ShouldBe(Rational(2503, 10000));
         precision.RelativeUncertainty.ShouldBe(Rational(1501, 500000));
+    }
+
+    [Fact]
+    public void Later_relative_uncertainty_amplifies_accumulated_absolute_uncertainty()
+    {
+        var absolute = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            absoluteUncertainty: Rational(1, 10));
+        var relative = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            relativeUncertainty: Rational(1, 10));
+        var environment = Environment(
+            Descriptor("absolute", Unit.A, Unit.B, ExactRational.One, ConversionExactness.Approximate, absolute),
+            Descriptor("relative", Unit.B, Unit.C, Rational(2), ConversionExactness.Approximate, relative));
+
+        var disposition = environment.Resolve(Unit.A, Unit.C, Options()).Precision;
+
+        disposition.AbsoluteUncertainty.ShouldBe(Rational(11, 50));
+        disposition.RelativeUncertainty.ShouldBe(Rational(1, 10));
     }
 
     [Fact]
@@ -92,6 +111,29 @@ public sealed class ConversionPrecisionTests
         reversed.AbsoluteUncertainty.ShouldBe(Rational(1, 20));
         reversed.RelativeUncertainty.ShouldBe(Rational(1, 9));
         reversed.Kind.ShouldBe(ConversionPrecisionKind.Stated);
+    }
+
+    [Fact]
+    public void Unsupported_reciprocal_uncertainty_never_exposes_a_partial_aggregate_bound()
+    {
+        var first = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            relativeUncertainty: Rational(1, 10));
+        var unsupportedReverse = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            relativeUncertainty: ExactRational.One);
+        var later = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            relativeUncertainty: Rational(1, 5));
+        var environment = Environment(
+            Descriptor("a-b", Unit.A, Unit.B, Rational(2), ConversionExactness.Approximate, first),
+            Descriptor("c-b", Unit.C, Unit.B, Rational(2), ConversionExactness.Approximate, unsupportedReverse),
+            Descriptor("c-d", Unit.C, Unit.D, Rational(2), ConversionExactness.Approximate, later));
+
+        var disposition = environment.Resolve(Unit.A, Unit.D, Options()).Precision;
+
+        disposition.RelativeUncertaintyUnsupported.ShouldBeTrue();
+        disposition.RelativeUncertainty.ShouldBeNull();
     }
 
     [Fact]
@@ -155,6 +197,64 @@ public sealed class ConversionPrecisionTests
     }
 
     [Fact]
+    public void Significant_digit_quantum_is_derived_at_each_source_boundary_before_later_affine_offsets()
+    {
+        var precision = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            significantDigits: 6,
+            roundingRequirement: ConversionRoundingRequirement.AtEvaluationBoundary);
+        var subtractThousand = new ConversionDescriptor<Unit>(
+            "subtract-thousand",
+            Unit.B,
+            Unit.C,
+            new ExactAffineTransform(ExactRational.One, Rational(-1000)),
+            ConversionExactness.Exact,
+            "authority",
+            "source:subtract-thousand");
+        var environment = Environment(
+            Descriptor("six-digits", Unit.A, Unit.B, ExactRational.One, ConversionExactness.Approximate, precision),
+            subtractThousand);
+
+        environment.Convert(1000.12345m, Unit.A, Unit.C, Rounded(ConversionRoundingMode.ToEven)).ShouldBe(0.12m);
+    }
+
+    [Fact]
+    public void Significant_digit_boundary_accepts_exact_zero()
+    {
+        var precision = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            significantDigits: 6,
+            roundingRequirement: ConversionRoundingRequirement.AtEvaluationBoundary);
+        var environment = Environment(
+            Descriptor("six-digits-zero", Unit.A, Unit.B, ExactRational.One, ConversionExactness.Approximate, precision));
+
+        environment.Convert(0m, Unit.A, Unit.B, Rounded(ConversionRoundingMode.ToEven)).ShouldBe(0m);
+    }
+
+    [Fact]
+    public void Zero_scale_eliminates_an_earlier_decimal_resolution_boundary()
+    {
+        var precision = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            decimalResolution: Rational(1, 10),
+            roundingRequirement: ConversionRoundingRequirement.AtEvaluationBoundary);
+        var constant = new ConversionDescriptor<Unit>(
+            "constant",
+            Unit.B,
+            Unit.C,
+            new ExactAffineTransform(ExactRational.Zero, Rational(5)),
+            ConversionExactness.Exact,
+            "authority",
+            "source:constant",
+            invertible: false);
+        var environment = Environment(
+            Descriptor("resolved", Unit.A, Unit.B, ExactRational.One, ConversionExactness.Approximate, precision),
+            constant);
+
+        environment.Convert(1.24m, Unit.A, Unit.C, Rounded(ConversionRoundingMode.ToEven)).ShouldBe(5m);
+    }
+
+    [Fact]
     public void Unknown_precision_never_becomes_exact_through_cache_precompute_or_serialization()
     {
         var descriptor = Descriptor("unknown", Unit.A, Unit.B, Rational(2), ConversionExactness.Approximate, ConversionPrecision.Unknown);
@@ -205,6 +305,39 @@ public sealed class ConversionPrecisionTests
             Descriptor("five-digits", Unit.A, Unit.B, Rational(2), ConversionExactness.Approximate, fiveDigits));
 
         var resolution = environment.TryResolve(Unit.A, Unit.B, Options());
+
+        resolution.Status.ShouldBe(ConversionResolutionStatus.AmbiguousPath);
+        resolution.Diagnostic.ShouldNotBeNull().ConflictingPaths.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Affine_offset_history_is_retained_when_a_later_relative_bound_changes_path_disposition()
+    {
+        var relative = new ConversionPrecision(
+            ConversionPrecisionKind.Stated,
+            relativeUncertainty: Rational(1, 10));
+        var environment = Environment(
+            Descriptor("direct-a-b", Unit.A, Unit.B, ExactRational.One),
+            Descriptor("direct-b-c", Unit.B, Unit.C, ExactRational.One),
+            new ConversionDescriptor<Unit>(
+                "affine-a-d",
+                Unit.A,
+                Unit.D,
+                new ExactAffineTransform(ExactRational.One, ExactRational.One),
+                ConversionExactness.Exact,
+                "authority",
+                "source:affine-a-d"),
+            new ConversionDescriptor<Unit>(
+                "affine-d-c",
+                Unit.D,
+                Unit.C,
+                new ExactAffineTransform(ExactRational.One, -ExactRational.One),
+                ConversionExactness.Exact,
+                "authority",
+                "source:affine-d-c"),
+            Descriptor("relative-c-e", Unit.C, Unit.E, Rational(2), ConversionExactness.Approximate, relative));
+
+        var resolution = environment.TryResolve(Unit.A, Unit.E, Options());
 
         resolution.Status.ShouldBe(ConversionResolutionStatus.AmbiguousPath);
         resolution.Diagnostic.ShouldNotBeNull().ConflictingPaths.Count.ShouldBe(2);
@@ -285,6 +418,7 @@ public sealed class ConversionPrecisionTests
         B,
         C,
         D,
+        E,
     }
 
     private sealed record PrecisionSnapshot(ConversionExactness Exactness, ConversionPrecision Precision);

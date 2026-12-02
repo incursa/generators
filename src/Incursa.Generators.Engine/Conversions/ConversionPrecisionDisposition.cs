@@ -41,35 +41,40 @@ public sealed class ConversionPrecisionDisposition
             var stepResolution = MapAbsoluteForDirection(precision.DecimalResolution, absoluteScale, step.Reversed);
             var stepAbsolute = MapAbsoluteForDirection(precision.AbsoluteUncertainty, absoluteScale, step.Reversed);
             resolution = Add(resolution, stepResolution);
-            absoluteUncertainty = Add(absoluteUncertainty, stepAbsolute);
             rounding = (ConversionRoundingRequirement)Math.Max((int)rounding, (int)precision.RoundingRequirement);
 
             if (precision.RelativeUncertainty.HasValue)
             {
                 hasRelative = true;
                 var stepRelative = precision.RelativeUncertainty.Value;
+                var stepRelativeSupported = true;
                 if (step.Reversed)
                 {
                     if (stepRelative.CompareTo(ExactRational.One) >= 0)
                     {
                         relativeUnsupported = true;
-                        continue;
+                        stepRelativeSupported = false;
                     }
-
-                    stepRelative /= ExactRational.One - stepRelative;
+                    else
+                    {
+                        stepRelative /= ExactRational.One - stepRelative;
+                    }
                 }
 
-                relativeUncertainty = relativeUncertainty.HasValue
-                    ? ((ExactRational.One + relativeUncertainty.Value) * (ExactRational.One + stepRelative)) - ExactRational.One
-                    : stepRelative;
+                if (stepRelativeSupported)
+                {
+                    absoluteUncertainty = Multiply(absoluteUncertainty, ExactRational.One + stepRelative);
+                    relativeUncertainty = relativeUncertainty.HasValue
+                        ? ((ExactRational.One + relativeUncertainty.Value) * (ExactRational.One + stepRelative)) - ExactRational.One
+                        : stepRelative;
+                }
             }
+
+            absoluteUncertainty = Add(absoluteUncertainty, stepAbsolute);
         }
 
-        if (hasRelative && sawAffineOffset)
-        {
-            relativeUnsupported = true;
-            relativeUncertainty = null;
-        }
+        if (hasRelative && sawAffineOffset) relativeUnsupported = true;
+        if (relativeUnsupported) relativeUncertainty = null;
 
         return new ConversionPrecisionDisposition(
             !hasApproximate ? ConversionPrecisionKind.Exact : hasUnknown ? ConversionPrecisionKind.Unknown : ConversionPrecisionKind.Stated,

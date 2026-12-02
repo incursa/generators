@@ -201,6 +201,7 @@ public sealed class ConversionPlanner<TUnit>
         {
             if (label.Cost.IsEquivalentTo(candidate.Cost)
                 && label.Transform == candidate.Transform
+                && label.HasAffineOffsetHistory == candidate.HasAffineOffsetHistory
                 && label.Precision.IsEquivalentTo(candidate.Precision))
             {
                 if (string.CompareOrdinal(label.StablePath, candidate.StablePath) <= 0) return false;
@@ -214,6 +215,7 @@ public sealed class ConversionPlanner<TUnit>
         labels.RemoveAll(label =>
             (label.Cost.IsEquivalentTo(candidate.Cost)
                 && label.Transform == candidate.Transform
+                && label.HasAffineOffsetHistory == candidate.HasAffineOffsetHistory
                 && label.Precision.IsEquivalentTo(candidate.Precision)
                 && string.CompareOrdinal(candidate.StablePath, label.StablePath) < 0)
             || candidate.Cost.SafelyDominates(label.Cost));
@@ -406,6 +408,7 @@ public sealed class ConversionPlanner<TUnit>
             Cost = cost;
             StablePath = stablePath;
             Precision = ConversionPrecisionDisposition.Compile(steps);
+            HasAffineOffsetHistory = steps.Any(static step => !step.Transform.Offset.IsZero);
         }
 
         public TUnit Unit { get; }
@@ -419,6 +422,8 @@ public sealed class ConversionPlanner<TUnit>
         public string StablePath { get; }
 
         public ConversionPrecisionDisposition Precision { get; }
+
+        public bool HasAffineOffsetHistory { get; }
 
     }
 
