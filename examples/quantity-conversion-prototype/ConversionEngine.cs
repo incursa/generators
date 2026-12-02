@@ -1,5 +1,6 @@
-namespace QuantityConversionPrototype;
+namespace QuantityConversionPrototype.Conversion;
 
+using System.Collections.Concurrent;
 using System.Numerics;
 
 public readonly record struct Rational
@@ -22,6 +23,10 @@ public readonly record struct Rational
         Denominator = denominator / divisor;
     }
 
+    public static Rational Zero { get; } = new(0, 1);
+
+    public static Rational One { get; } = new(1, 1);
+
     public BigInteger Numerator { get; }
 
     public BigInteger Denominator { get; }
@@ -29,19 +34,43 @@ public readonly record struct Rational
     public decimal Apply(decimal value) =>
         checked(value * (decimal)Numerator / (decimal)Denominator);
 
-    public decimal ApplyInverse(decimal value) =>
-        checked(value * (decimal)Denominator / (decimal)Numerator);
+    public static Rational operator +(Rational left, Rational right) =>
+        new(
+            (left.Numerator * right.Denominator) + (right.Numerator * left.Denominator),
+            left.Denominator * right.Denominator);
+
+    public static Rational operator -(Rational value) =>
+        new(-value.Numerator, value.Denominator);
+
+    public static Rational operator *(Rational left, Rational right) =>
+        new(left.Numerator * right.Numerator, left.Denominator * right.Denominator);
+
+    public static Rational operator /(Rational left, Rational right) =>
+        new(left.Numerator * right.Denominator, left.Denominator * right.Numerator);
+}
+
+public readonly record struct AffineTransform(Rational Scale, Rational Offset)
+{
+    public static AffineTransform Identity { get; } = new(Rational.One, Rational.Zero);
+
+    public decimal Apply(decimal value) => checked(Scale.Apply(value) + Offset.Apply(1m));
+
+    public AffineTransform Then(AffineTransform next) =>
+        new(next.Scale * Scale, (next.Scale * Offset) + next.Offset);
+
+    public AffineTransform Invert() =>
+        new(Rational.One / Scale, -Offset / Scale);
 }
 
 public sealed record ConversionDescriptor<TUnit>(
     string Id,
     TUnit From,
     TUnit To,
-    Rational Scale,
-    decimal Offset,
+    AffineTransform Transform,
     bool Exact,
     bool Invertible,
     bool Composable,
+    int AuthorityRank,
     DateOnly? EffectiveFrom,
     DateOnly? EffectiveUntil,
     string Source)
@@ -57,33 +86,37 @@ public sealed record ConversionDescriptor<TUnit>(
         return (EffectiveFrom is null || asOf >= EffectiveFrom)
             && (EffectiveUntil is null || asOf <= EffectiveUntil);
     }
-
-    public decimal Apply(decimal value, bool reversed)
-    {
-        if (reversed)
-        {
-            if (!Invertible)
-            {
-                throw new ConversionNotSupportedException($"Conversion '{Id}' is not invertible.");
-            }
-
-            return Scale.ApplyInverse(checked(value - Offset));
-        }
-
-        return checked(Scale.Apply(value) + Offset);
-    }
 }
 
-public sealed class QuantityConverter<TQuantity, TUnit>
+public sealed record ConversionPlan<TUnit>(
+    TUnit From,
+    TUnit To,
+    AffineTransform Transform,
+    IReadOnlyList<ConversionStep> Steps)
+    where TUnit : struct, IEquatable<TUnit>
+{
+    public bool Exact => Steps.All(static step => step.Exact);
+
+    public bool IsDerived => Steps.Count > 1 || Steps.Any(static step => step.Reversed);
+}
+
+public sealed class ConversionEnvironment<TQuantity, TUnit>
     where TQuantity : struct, IQuantityValue<TQuantity, TUnit, decimal>
     where TUnit : struct, IEquatable<TUnit>
 {
     private readonly IReadOnlyList<ConversionDescriptor<TUnit>> descriptors;
+    private readonly ConcurrentDictionary<PlanKey, Lazy<ConversionPlan<TUnit>>> plans = new();
 
-    public QuantityConverter(IReadOnlyList<ConversionDescriptor<TUnit>> descriptors)
+    private ConversionEnvironment(IReadOnlyList<ConversionDescriptor<TUnit>> descriptors)
     {
         this.descriptors = descriptors;
     }
+
+    public int CachedPlanCount => plans.Count;
+
+    public static ConversionEnvironment<TQuantity, TUnit> Create(
+        IReadOnlyList<ConversionDescriptor<TUnit>> definitions) =>
+        new(definitions);
 
     public TQuantity Convert(
         TQuantity source,
@@ -102,56 +135,111 @@ public sealed class QuantityConverter<TQuantity, TUnit>
             return new ConversionResult<TQuantity>(source, new ConversionTrace([]));
         }
 
-        var path = Resolve(source.Unit, targetUnit, options);
-        var amount = source.Amount;
-        var steps = new List<ConversionStep>(path.Count);
-        foreach (var edge in path)
-        {
-            amount = edge.Descriptor.Apply(amount, edge.Reversed);
-            var from = edge.Reversed ? edge.Descriptor.To : edge.Descriptor.From;
-            var to = edge.Reversed ? edge.Descriptor.From : edge.Descriptor.To;
-            steps.Add(new ConversionStep(
-                edge.Descriptor.Id,
-                from.ToString() ?? string.Empty,
-                to.ToString() ?? string.Empty,
-                edge.Reversed,
-                edge.Descriptor.Exact,
-                edge.Descriptor.Source));
-        }
-
+        var plan = ResolvePlan(source.Unit, targetUnit, options);
         return new ConversionResult<TQuantity>(
-            TQuantity.Create(amount, targetUnit),
-            new ConversionTrace(steps));
+            TQuantity.Create(plan.Transform.Apply(source.Amount), targetUnit),
+            new ConversionTrace(plan.Steps));
     }
 
-    private IReadOnlyList<ResolvedEdge> Resolve(
+    public ConversionPlan<TUnit> ResolvePlan(
+        TUnit source,
+        TUnit target,
+        ConversionOptions? options = null)
+    {
+        options ??= ConversionOptions.Default;
+        if (source.Equals(target))
+        {
+            return new ConversionPlan<TUnit>(source, target, AffineTransform.Identity, []);
+        }
+
+        if (options.Context.Count > 0 && options.ContextCacheKey is null)
+        {
+            return FindPlan(source, target, options);
+        }
+
+        var key = new PlanKey(
+            source,
+            target,
+            options.AsOf,
+            options.ContextCacheKey,
+            options.AllowApproximate);
+        return plans.GetOrAdd(
+            key,
+            _ => new Lazy<ConversionPlan<TUnit>>(
+                () => FindPlan(source, target, options),
+                LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+    }
+
+    public void Precompute(
+        ConversionProfile<TUnit> profile,
+        ConversionOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        foreach (var pair in profile.Pairs)
+        {
+            _ = ResolvePlan(pair.From, pair.To, options);
+        }
+    }
+
+    private ConversionPlan<TUnit> FindPlan(
         TUnit source,
         TUnit target,
         ConversionOptions options)
     {
-        var queue = new Queue<TUnit>();
-        var visited = new HashSet<TUnit> { source };
-        var previous = new Dictionary<TUnit, (TUnit Parent, ResolvedEdge Edge)>();
-        queue.Enqueue(source);
+        var queue = new PriorityQueue<PathState, PathCost>();
+        var best = new Dictionary<TUnit, PathCost>();
+        var initial = new PathState(source, AffineTransform.Identity, [], true);
+        var initialCost = PathCost.Empty;
+        queue.Enqueue(initial, initialCost);
+        best[source] = initialCost;
 
-        while (queue.Count > 0)
+        while (queue.TryDequeue(out var current, out var currentCost))
         {
-            var current = queue.Dequeue();
-            foreach (var edge in EdgesFrom(current, options))
+            if (best.TryGetValue(current.Unit, out var known) && currentCost.CompareTo(known) > 0)
+            {
+                continue;
+            }
+
+            if (current.Unit.Equals(target))
+            {
+                return new ConversionPlan<TUnit>(source, target, current.Transform, current.Steps);
+            }
+
+            foreach (var edge in EdgesFrom(current.Unit, options))
             {
                 var next = edge.Reversed ? edge.Descriptor.From : edge.Descriptor.To;
-                if (!visited.Add(next))
+                if ((!current.CanContinue || !edge.Descriptor.Composable) && !next.Equals(target))
                 {
                     continue;
                 }
 
-                previous.Add(next, (current, edge));
-                if (next.Equals(target))
+                var nextCost = currentCost.Add(edge);
+                if (best.TryGetValue(next, out known) && nextCost.CompareTo(known) >= 0)
                 {
-                    return Reconstruct(source, target, previous);
+                    continue;
                 }
 
-                queue.Enqueue(next);
+                var transform = edge.Reversed
+                    ? edge.Descriptor.Transform.Invert()
+                    : edge.Descriptor.Transform;
+                var steps = new List<ConversionStep>(current.Steps)
+                {
+                    new(
+                        edge.Descriptor.Id,
+                        current.Unit.ToString() ?? string.Empty,
+                        next.ToString() ?? string.Empty,
+                        edge.Reversed,
+                        edge.Descriptor.Exact,
+                        edge.Descriptor.Source)
+                };
+                best[next] = nextCost;
+                queue.Enqueue(
+                    new PathState(
+                        next,
+                        current.Transform.Then(transform),
+                        steps,
+                        current.CanContinue && edge.Descriptor.Composable),
+                    nextCost);
             }
         }
 
@@ -161,7 +249,7 @@ public sealed class QuantityConverter<TQuantity, TUnit>
 
     private IEnumerable<ResolvedEdge> EdgesFrom(TUnit unit, ConversionOptions options)
     {
-        foreach (var descriptor in descriptors)
+        foreach (var descriptor in descriptors.OrderBy(static item => item.Id, StringComparer.Ordinal))
         {
             if (!descriptor.IsEffective(options.AsOf)
                 || (!descriptor.Exact && !options.AllowApproximate))
@@ -181,31 +269,63 @@ public sealed class QuantityConverter<TQuantity, TUnit>
         }
     }
 
-    private static IReadOnlyList<ResolvedEdge> Reconstruct(
-        TUnit source,
-        TUnit target,
-        IReadOnlyDictionary<TUnit, (TUnit Parent, ResolvedEdge Edge)> previous)
-    {
-        var result = new List<ResolvedEdge>();
-        var current = target;
-        while (!current.Equals(source))
-        {
-            var item = previous[current];
-            result.Add(item.Edge);
-            current = item.Parent;
-        }
+    private readonly record struct PlanKey(
+        TUnit From,
+        TUnit To,
+        DateOnly? AsOf,
+        string? ContextCacheKey,
+        bool AllowApproximate);
 
-        result.Reverse();
-        if (result.Count > 1 && result.Any(static edge => !edge.Descriptor.Composable))
-        {
-            throw new ConversionNotSupportedException(
-                "The only available route contains a conversion that cannot be composed.");
-        }
-
-        return result;
-    }
+    private sealed record PathState(
+        TUnit Unit,
+        AffineTransform Transform,
+        IReadOnlyList<ConversionStep> Steps,
+        bool CanContinue);
 
     private readonly record struct ResolvedEdge(
         ConversionDescriptor<TUnit> Descriptor,
         bool Reversed);
+
+    private readonly record struct PathCost(
+        int ApproximateEdges,
+        int AuthorityPenalty,
+        int Hops,
+        string StablePath) : IComparable<PathCost>
+    {
+        public static PathCost Empty { get; } = new(0, 0, 0, string.Empty);
+
+        public static bool operator <(PathCost left, PathCost right) =>
+            left.CompareTo(right) < 0;
+
+        public static bool operator >(PathCost left, PathCost right) =>
+            left.CompareTo(right) > 0;
+
+        public static bool operator <=(PathCost left, PathCost right) =>
+            left.CompareTo(right) <= 0;
+
+        public static bool operator >=(PathCost left, PathCost right) =>
+            left.CompareTo(right) >= 0;
+
+        public PathCost Add(ResolvedEdge edge) =>
+            new(
+                ApproximateEdges + (edge.Descriptor.Exact ? 0 : 1),
+                checked(AuthorityPenalty + edge.Descriptor.AuthorityRank),
+                checked(Hops + 1),
+                string.Concat(
+                    StablePath,
+                    StablePath.Length == 0 ? string.Empty : "|",
+                    edge.Reversed ? "~" : string.Empty,
+                    edge.Descriptor.Id));
+
+        public int CompareTo(PathCost other)
+        {
+            var comparison = ApproximateEdges.CompareTo(other.ApproximateEdges);
+            if (comparison != 0) return comparison;
+            comparison = AuthorityPenalty.CompareTo(other.AuthorityPenalty);
+            if (comparison != 0) return comparison;
+            comparison = Hops.CompareTo(other.Hops);
+            if (comparison != 0) return comparison;
+            return string.CompareOrdinal(StablePath, other.StablePath);
+        }
+    }
 }

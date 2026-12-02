@@ -1,4 +1,4 @@
-namespace QuantityConversionPrototype;
+namespace QuantityConversionPrototype.Conversion;
 
 using System.Numerics;
 
@@ -23,6 +23,10 @@ public sealed record ConversionOptions
     public IReadOnlyDictionary<string, object?> Context { get; init; } =
         new Dictionary<string, object?>(StringComparer.Ordinal);
 
+    // Contextual callers supply a stable key only when the context can safely
+    // participate in plan caching. Otherwise the plan is resolved per call.
+    public string? ContextCacheKey { get; init; }
+
     public bool AllowApproximate { get; init; }
 }
 
@@ -40,6 +44,14 @@ public sealed record ConversionTrace(IReadOnlyList<ConversionStep> Steps)
 }
 
 public sealed record ConversionResult<TQuantity>(TQuantity Value, ConversionTrace Trace);
+
+public readonly record struct ConversionPair<TUnit>(TUnit From, TUnit To)
+    where TUnit : struct, IEquatable<TUnit>;
+
+public sealed record ConversionProfile<TUnit>(
+    string Name,
+    IReadOnlyList<ConversionPair<TUnit>> Pairs)
+    where TUnit : struct, IEquatable<TUnit>;
 
 public sealed class ConversionNotSupportedException : InvalidOperationException
 {
