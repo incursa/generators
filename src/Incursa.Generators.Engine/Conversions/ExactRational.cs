@@ -8,6 +8,8 @@ using System.Numerics;
 [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Auto)]
 public readonly struct ExactRational : IEquatable<ExactRational>
 {
+    private static readonly BigInteger DecimalMaximumCoefficient = (BigInteger.One << 96) - BigInteger.One;
+
     private readonly BigInteger denominator;
     private readonly BigInteger numerator;
 
@@ -39,12 +41,44 @@ public readonly struct ExactRational : IEquatable<ExactRational>
 
     public bool IsZero => Numerator.IsZero;
 
-    public decimal Evaluate(decimal value)
+    public decimal Evaluate(decimal value) => (FromDecimal(value) * this).ToDecimal();
+
+    internal static ExactRational FromDecimal(decimal value)
     {
-        checked
+        var bits = decimal.GetBits(value);
+        var coefficient = new BigInteger((uint)bits[0])
+            + (new BigInteger((uint)bits[1]) << 32)
+            + (new BigInteger((uint)bits[2]) << 64);
+        var scale = (bits[3] >> 16) & 0xff;
+        if ((bits[3] & int.MinValue) != 0) coefficient = BigInteger.Negate(coefficient);
+        return new ExactRational(coefficient, BigInteger.Pow(10, scale));
+    }
+
+    internal decimal ToDecimal()
+    {
+        var negative = Numerator.Sign < 0;
+        var absoluteNumerator = BigInteger.Abs(Numerator);
+        for (var scale = 28; scale >= 0; scale--)
         {
-            return (value * (decimal)Numerator) / (decimal)Denominator;
+            var scaledNumerator = absoluteNumerator * BigInteger.Pow(10, scale);
+            var coefficient = BigInteger.DivRem(scaledNumerator, Denominator, out var remainder);
+            var midpointComparison = (remainder * 2).CompareTo(Denominator);
+            if (midpointComparison > 0 || (midpointComparison == 0 && !coefficient.IsEven)) coefficient++;
+            if (coefficient > DecimalMaximumCoefficient) continue;
+
+            while (scale > 0 && (coefficient % 10).IsZero)
+            {
+                coefficient /= 10;
+                scale--;
+            }
+
+            var low = unchecked((int)(uint)(coefficient & uint.MaxValue));
+            var middle = unchecked((int)(uint)((coefficient >> 32) & uint.MaxValue));
+            var high = unchecked((int)(uint)((coefficient >> 64) & uint.MaxValue));
+            return new decimal(low, middle, high, negative, (byte)scale);
         }
+
+        throw new OverflowException("The exact rational value is outside the decimal range.");
     }
 
     public bool Equals(ExactRational other) =>

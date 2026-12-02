@@ -50,15 +50,12 @@ public sealed class ConversionPlanner<TUnit>
             return Success(source, target, ExactAffineTransform.Identity, Array.Empty<ConversionStep<TUnit>>());
         }
 
-        var frontier = new List<PathState>
+        var initial = new PathState(source, ExactAffineTransform.Identity, Array.Empty<ConversionStep<TUnit>>(), PathCost.Empty, string.Empty);
+        var frontier = new List<PathState> { initial };
+        var labelsByUnit = new Dictionary<TUnit, List<PathState>>(unitComparer)
         {
-            new(source, ExactAffineTransform.Identity, Array.Empty<ConversionStep<TUnit>>(), PathCost.Empty, string.Empty, true),
+            [source] = new List<PathState> { initial },
         };
-        var bestByUnit = new Dictionary<TUnit, PathCost>(unitComparer)
-        {
-            [source] = PathCost.Empty,
-        };
-        var missingContext = new HashSet<string>(StringComparer.Ordinal);
         var candidates = new List<PathState>();
         PathCost? targetCost = null;
 
@@ -73,7 +70,7 @@ public sealed class ConversionPlanner<TUnit>
                 break;
             }
 
-            if (bestByUnit.TryGetValue(current.Unit, out var known) && current.Cost.Compare(known) > 0)
+            if (!labelsByUnit[current.Unit].Contains(current))
             {
                 continue;
             }
@@ -89,9 +86,9 @@ public sealed class ConversionPlanner<TUnit>
                 continue;
             }
 
-            foreach (var edge in EdgesFrom(current.Unit, options, contextProvider, missingContext))
+            foreach (var edge in EdgesFrom(current.Unit, options, contextProvider))
             {
-                if (current.Steps.Count > 0 && (!current.AllComposable || !edge.Descriptor.Composable))
+                if (!edge.Descriptor.Composable && !unitComparer.Equals(edge.Target, target))
                 {
                     continue;
                 }
@@ -100,16 +97,6 @@ public sealed class ConversionPlanner<TUnit>
                 if (targetCost.HasValue && nextCost.Compare(targetCost.Value) > 0)
                 {
                     continue;
-                }
-
-                if (bestByUnit.TryGetValue(edge.Target, out known) && nextCost.Compare(known) > 0)
-                {
-                    continue;
-                }
-
-                if (!bestByUnit.TryGetValue(edge.Target, out known) || nextCost.Compare(known) < 0)
-                {
-                    bestByUnit[edge.Target] = nextCost;
                 }
 
                 var steps = new ConversionStep<TUnit>[current.Steps.Count + 1];
@@ -126,19 +113,23 @@ public sealed class ConversionPlanner<TUnit>
                     edge.Transform,
                     edge.AuthorityRank);
 
-                frontier.Add(new PathState(
+                var next = new PathState(
                     edge.Target,
                     current.Transform.Then(edge.Transform),
                     Array.AsReadOnly(steps),
                     nextCost,
-                    AppendPath(current.StablePath, edge.Descriptor.Identity, edge.Reversed),
-                    current.AllComposable && edge.Descriptor.Composable));
+                    AppendPath(current.StablePath, edge.Descriptor.Identity, edge.Reversed));
+                if (TryRetainLabel(labelsByUnit, next))
+                {
+                    frontier.Add(next);
+                }
             }
         }
 
         if (candidates.Count == 0)
         {
-            var status = missingContext.Count > 0
+            var relevantMissingContext = new HashSet<string>(StringComparer.Ordinal);
+            var status = HasContextDependentPath(source, target, options, contextProvider, relevantMissingContext)
                 ? ConversionResolutionStatus.MissingContext
                 : ConversionResolutionStatus.NoPath;
             return new ConversionResolution<TUnit>(
@@ -150,7 +141,7 @@ public sealed class ConversionPlanner<TUnit>
                     source,
                     target,
                     options.SemanticIdentity,
-                    missingContext));
+                    relevantMissingContext));
         }
 
         candidates.Sort(static (left, right) => string.CompareOrdinal(left.StablePath, right.StablePath));
@@ -196,7 +187,36 @@ public sealed class ConversionPlanner<TUnit>
     }
 
     private static string AppendPath(string path, string descriptorIdentity, bool reversed) =>
-        string.Concat(path, path.Length == 0 ? string.Empty : "|", reversed ? "~" : string.Empty, descriptorIdentity);
+        string.Concat(path, ConversionIdentity.Segment(reversed ? "reverse" : "forward", descriptorIdentity));
+
+    private bool TryRetainLabel(IDictionary<TUnit, List<PathState>> labelsByUnit, PathState candidate)
+    {
+        if (!labelsByUnit.TryGetValue(candidate.Unit, out var labels))
+        {
+            labels = new List<PathState>();
+            labelsByUnit.Add(candidate.Unit, labels);
+        }
+
+        foreach (var label in labels)
+        {
+            if (label.Cost.IsEquivalentTo(candidate.Cost) && label.Transform == candidate.Transform)
+            {
+                if (string.CompareOrdinal(label.StablePath, candidate.StablePath) <= 0) return false;
+            }
+            else if (label.Cost.SafelyDominates(candidate.Cost))
+            {
+                return false;
+            }
+        }
+
+        labels.RemoveAll(label =>
+            (label.Cost.IsEquivalentTo(candidate.Cost)
+                && label.Transform == candidate.Transform
+                && string.CompareOrdinal(candidate.StablePath, label.StablePath) < 0)
+            || candidate.Cost.SafelyDominates(label.Cost));
+        labels.Add(candidate);
+        return true;
+    }
 
     private ConversionResolution<TUnit> Success(
         TUnit source,
@@ -211,8 +231,7 @@ public sealed class ConversionPlanner<TUnit>
     private IEnumerable<ResolvedEdge> EdgesFrom(
         TUnit unit,
         ConversionOptions options,
-        IConversionContextProvider<TUnit>? contextProvider,
-        ISet<string> missingContext)
+        IConversionContextProvider<TUnit>? contextProvider)
     {
         foreach (var descriptor in descriptors)
         {
@@ -229,7 +248,7 @@ public sealed class ConversionPlanner<TUnit>
                 continue;
             }
 
-            if (!TryResolveTransform(descriptor, options.Context, contextProvider, missingContext, out var transform)) continue;
+            if (!TryResolveTransform(descriptor, options.Context, contextProvider, out var transform)) continue;
 
             var authorityRank = options.Policy.Rank(descriptor.AuthorityIdentity, descriptor.AuthorityRank);
             if (unitComparer.Equals(descriptor.Source, unit))
@@ -248,17 +267,8 @@ public sealed class ConversionPlanner<TUnit>
         ConversionDescriptor<TUnit> descriptor,
         ConversionContext context,
         IConversionContextProvider<TUnit>? contextProvider,
-        ISet<string> missingContext,
         out ExactAffineTransform transform)
     {
-        foreach (var key in descriptor.RequiredContextKeys)
-        {
-            if (!context.Values.ContainsKey(key))
-            {
-                missingContext.Add(key);
-            }
-        }
-
         if (descriptor.RequiredContextKeys.Any(key => !context.Values.ContainsKey(key)))
         {
             transform = default;
@@ -273,18 +283,109 @@ public sealed class ConversionPlanner<TUnit>
 
         if (contextProvider is null)
         {
-            missingContext.Add("context-provider:" + descriptor.Identity);
             transform = default;
             return false;
         }
 
         var status = contextProvider.TryResolveTransform(descriptor, context, out transform);
-        if (status == ContextTransformStatus.MissingContext)
+        return status == ContextTransformStatus.Success;
+    }
+
+    private bool HasContextDependentPath(
+        TUnit source,
+        TUnit target,
+        ConversionOptions options,
+        IConversionContextProvider<TUnit>? contextProvider,
+        ISet<string> relevantMissingContext)
+    {
+        var frontier = new Queue<ReachabilityState>();
+        var visited = new List<ReachabilityState>();
+        var initial = new ReachabilityState(source, false, Array.Empty<string>());
+        frontier.Enqueue(initial);
+        visited.Add(initial);
+
+        while (frontier.Count > 0)
         {
-            missingContext.Add("context-provider:" + descriptor.Identity);
+            var current = frontier.Dequeue();
+            foreach (var descriptor in descriptors)
+            {
+                if (!descriptor.IsEffective(options.EffectiveAt)
+                    || !options.Policy.Permits(descriptor.AuthorityIdentity)
+                    || (descriptor.Exactness == ConversionExactness.Approximate && !options.Policy.AllowApproximate))
+                {
+                    continue;
+                }
+
+                var forward = unitComparer.Equals(descriptor.Source, current.Unit);
+                var reverse = descriptor.Invertible && unitComparer.Equals(descriptor.Target, current.Unit);
+                if (!forward && !reverse) continue;
+
+                var availability = GetTopologyAvailability(descriptor, options.Context, contextProvider, out var transform, out var missingKeys);
+                if (availability == TopologyAvailability.Inapplicable) continue;
+                if (reverse && availability == TopologyAvailability.Available && transform.Scale.IsZero) continue;
+
+                var nextUnit = forward ? descriptor.Target : descriptor.Source;
+                var usesMissingContext = current.UsesMissingContext || availability == TopologyAvailability.MissingContext;
+                var accumulatedMissing = usesMissingContext
+                    ? current.MissingContext.Concat(missingKeys).Distinct(StringComparer.Ordinal).ToArray()
+                    : Array.Empty<string>();
+                if (unitComparer.Equals(nextUnit, target) && usesMissingContext)
+                {
+                    foreach (var item in accumulatedMissing) relevantMissingContext.Add(item);
+                    return true;
+                }
+
+                if (!descriptor.Composable) continue;
+                if (visited.Any(item => item.UsesMissingContext == usesMissingContext && unitComparer.Equals(item.Unit, nextUnit))) continue;
+
+                var next = new ReachabilityState(nextUnit, usesMissingContext, accumulatedMissing);
+                visited.Add(next);
+                frontier.Enqueue(next);
+            }
         }
 
-        return status == ContextTransformStatus.Success;
+        return false;
+    }
+
+    private static TopologyAvailability GetTopologyAvailability(
+        ConversionDescriptor<TUnit> descriptor,
+        ConversionContext context,
+        IConversionContextProvider<TUnit>? contextProvider,
+        out ExactAffineTransform transform,
+        out IReadOnlyList<string> missingContext)
+    {
+        var missingKeys = descriptor.RequiredContextKeys.Where(key => !context.Values.ContainsKey(key)).ToArray();
+        if (missingKeys.Length > 0)
+        {
+            transform = default;
+            missingContext = missingKeys;
+            return TopologyAvailability.MissingContext;
+        }
+
+        if (descriptor.Transform.HasValue)
+        {
+            transform = descriptor.Transform.Value;
+            missingContext = Array.Empty<string>();
+            return TopologyAvailability.Available;
+        }
+
+        if (contextProvider is null)
+        {
+            transform = default;
+            missingContext = new[] { "context-provider:" + descriptor.Identity };
+            return TopologyAvailability.MissingContext;
+        }
+
+        var status = contextProvider.TryResolveTransform(descriptor, context, out transform);
+        missingContext = status == ContextTransformStatus.MissingContext
+            ? new[] { "context-provider:" + descriptor.Identity }
+            : Array.Empty<string>();
+        return status switch
+        {
+            ContextTransformStatus.Success => TopologyAvailability.Available,
+            ContextTransformStatus.MissingContext => TopologyAvailability.MissingContext,
+            _ => TopologyAvailability.Inapplicable,
+        };
     }
 
     private sealed class PathState
@@ -294,15 +395,13 @@ public sealed class ConversionPlanner<TUnit>
             ExactAffineTransform transform,
             IReadOnlyList<ConversionStep<TUnit>> steps,
             PathCost cost,
-            string stablePath,
-            bool allComposable)
+            string stablePath)
         {
             Unit = unit;
             Transform = transform;
             Steps = steps;
             Cost = cost;
             StablePath = stablePath;
-            AllComposable = allComposable;
         }
 
         public TUnit Unit { get; }
@@ -315,7 +414,29 @@ public sealed class ConversionPlanner<TUnit>
 
         public string StablePath { get; }
 
-        public bool AllComposable { get; }
+    }
+
+    private sealed class ReachabilityState
+    {
+        public ReachabilityState(TUnit unit, bool usesMissingContext, IReadOnlyList<string> missingContext)
+        {
+            Unit = unit;
+            UsesMissingContext = usesMissingContext;
+            MissingContext = missingContext;
+        }
+
+        public TUnit Unit { get; }
+
+        public bool UsesMissingContext { get; }
+
+        public IReadOnlyList<string> MissingContext { get; }
+    }
+
+    private enum TopologyAvailability
+    {
+        Available,
+        MissingContext,
+        Inapplicable,
     }
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Auto)]
@@ -383,6 +504,25 @@ public sealed class ConversionPlanner<TUnit>
             comparison = AuthorityRankTotal.CompareTo(other.AuthorityRankTotal);
             if (comparison != 0) return comparison;
             return Steps.CompareTo(other.Steps);
+        }
+
+        public bool IsEquivalentTo(PathCost other) =>
+            Approximate == other.Approximate
+            && MaximumAuthorityRank == other.MaximumAuthorityRank
+            && AuthorityRankTotal == other.AuthorityRankTotal
+            && Steps == other.Steps;
+
+        public bool SafelyDominates(PathCost other)
+        {
+            var componentwiseNoWorse = (!Approximate || other.Approximate)
+                && MaximumAuthorityRank <= other.MaximumAuthorityRank
+                && AuthorityRankTotal <= other.AuthorityRankTotal
+                && Steps <= other.Steps;
+
+            // OR and max advantages can disappear after a common suffix. A strict
+            // additive advantage cannot, so only it is safe for label elimination.
+            return componentwiseNoWorse
+                && (AuthorityRankTotal < other.AuthorityRankTotal || Steps < other.Steps);
         }
     }
 }
