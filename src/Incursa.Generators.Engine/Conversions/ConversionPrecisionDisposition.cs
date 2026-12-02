@@ -43,7 +43,7 @@ public sealed class ConversionPrecisionDisposition
                 absoluteUncertainty = Multiply(absoluteUncertainty, absoluteScale);
             }
 
-            if (!step.Transform.Offset.IsZero) sawAffineOffset = true;
+            if (!absoluteScale.IsZero && !step.Transform.Offset.IsZero) sawAffineOffset = true;
 
             if (step.Exactness != ConversionExactness.Approximate) continue;
             hasApproximate = true;

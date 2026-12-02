@@ -321,7 +321,10 @@ public sealed class ConversionPrecisionTests
     {
         var precision = new ConversionPrecision(
             ConversionPrecisionKind.Stated,
+            significantDigits: 3,
             decimalResolution: Rational(1, 10),
+            absoluteUncertainty: Rational(1, 20),
+            relativeUncertainty: Rational(1, 100),
             roundingRequirement: ConversionRoundingRequirement.AtEvaluationBoundary);
         var constant = new ConversionDescriptor<Unit>(
             "approximate-constant",
@@ -337,7 +340,11 @@ public sealed class ConversionPrecisionTests
 
         var plan = environment.Resolve(Unit.A, Unit.B, Options());
 
+        plan.Precision.LimitingSignificantDigits.ShouldBe(3);
         plan.Precision.DecimalResolution.ShouldBe(Rational(1, 10));
+        plan.Precision.AbsoluteUncertainty.ShouldBe(Rational(1, 20));
+        plan.Precision.RelativeUncertainty.ShouldBe(Rational(1, 100));
+        plan.Precision.RelativeUncertaintyUnsupported.ShouldBeFalse();
         plan.Precision.RoundingRequirement.ShouldBe(ConversionRoundingRequirement.AtEvaluationBoundary);
         environment.TryConvert(1.24m, Unit.A, Unit.B, Options())
             .NumericFailureKind.ShouldBe(ConversionNumericFailureKind.UnsupportedPrecision);
